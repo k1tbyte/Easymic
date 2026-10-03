@@ -13,9 +13,9 @@
 #include "Overlay/TextLayer.hpp"
 #include "Resources/Resource.h"
 #include "Diagnostics/Logger.hpp"
+#include "File.hpp"
 #include "Str.hpp"
 #include "System/UACService.hpp"
-#include "System/Version.hpp"
 #include "definitions.h"
 
 namespace {
@@ -39,14 +39,13 @@ namespace {
             return;
         }
 
-        wchar_t command[MAX_PATH + 2] = L"\"";
-        const DWORD length = GetModuleFileNameW(nullptr, command + 1, MAX_PATH);
-        if (length == 0 || length == MAX_PATH) {
+        const std::wstring exe = File::ExePath();
+        if (exe.empty()) {
             return;
         }
-        command[length + 1] = L'"';
-        command[length + 2] = L'\0';
-        RegSetKeyValueW(HKEY_CURRENT_USER, AutoStartKey, APP_NAME, REG_SZ, command, (length + 3) * sizeof(wchar_t));
+        const std::wstring command = L"\"" + exe + L"\"";
+        RegSetKeyValueW(HKEY_CURRENT_USER, AutoStartKey, APP_NAME, REG_SZ, command.c_str(),
+                        static_cast<DWORD>((command.size() + 1) * sizeof(wchar_t)));
     }
 
     std::vector<std::wstring> _fontNames;
@@ -123,7 +122,7 @@ namespace {
         // The default limit of 30,000 characters cuts the newest lines off a longer log
         SendMessageW(edit, EM_SETLIMITTEXT, 0, 0);
 
-        const int subscription = Logger::OnLogAdded += [edit](Logger::Level, const std::string&, const std::string&) {
+        const int subscription = Logger::OnLogAdded += [edit] {
             PostMessageW(edit, WM_LOG_REFRESH, 0, 0);
         };
         SetWindowSubclass(edit, _logProc, 0, subscription);
@@ -132,8 +131,8 @@ namespace {
     }
 
     void _createLinks(HWND page, const RECT& cell, int id) {
-        Controls::Create(page, page, WC_STATICW, Str::Utf8ToWide("Version " + Version::App().GetFullFormat()).c_str(),
-                         SS_LEFT, {cell.left, cell.top, cell.left + 100, cell.bottom}, -1);
+        Controls::Create(page, page, WC_STATICW, L"Version " APP_VERSION_TEXT, SS_LEFT,
+                         {cell.left, cell.top, cell.left + 100, cell.bottom}, -1);
         const HWND link = Controls::Create(page, page, WC_STATICW, L"GitHub", SS_LEFT | SS_NOTIFY,
                                            {cell.left + 105, cell.top, cell.left + 185, cell.bottom}, id);
 

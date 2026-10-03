@@ -5,13 +5,16 @@
 #include <string>
 #include <taskschd.h>
 #include <windows.h>
+#include <wrl/client.h>
 
-#include "definitions.h"
+#include "Platform/File.hpp"
 
 #pragma comment(lib, "taskschd.lib")
 #pragma comment(lib, "comsupp.lib")
 
 namespace UAC {
+
+using Microsoft::WRL::ComPtr;
 
 namespace {
 
@@ -82,13 +85,6 @@ namespace {
         return queried;
     }
 
-    std::wstring GetCurrentExecutablePath() {
-        wchar_t path[MAX_PATH];
-        const DWORD length = GetModuleFileNameW(nullptr, path, MAX_PATH);
-
-        return length == 0 || length == MAX_PATH ? std::wstring{} : std::wstring(path, length);
-    }
-
     /// A task pointing somewhere else is not ours, whatever its name says.
     bool TaskRunsThisExecutable(IRegisteredTask* registeredTask) {
         if (!registeredTask) {
@@ -112,7 +108,7 @@ namespace {
             return false;
         }
 
-        const std::wstring currentPath = GetCurrentExecutablePath();
+        const std::wstring currentPath = File::ExePath();
         return !currentPath.empty() && _wcsicmp(path, currentPath.c_str()) == 0;
     }
 
@@ -145,7 +141,7 @@ namespace {
     }
 
     bool CreateTaskAction(ITaskDefinition* taskDefinition) {
-        const std::wstring exePath = GetCurrentExecutablePath();
+        const std::wstring exePath = File::ExePath();
         if (exePath.empty()) {
             return false;
         }
@@ -208,7 +204,7 @@ bool RequestElevation() {
         return true;
     }
 
-    const std::wstring exePath = GetCurrentExecutablePath();
+    const std::wstring exePath = File::ExePath();
     if (!CanElevate() || exePath.empty()) {
         return false;
     }

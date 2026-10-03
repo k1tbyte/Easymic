@@ -147,8 +147,8 @@ FONT 8, "Ms Shell Dlg"
 //
 
 1 VERSIONINFO
- FILEVERSION    1,3,0,0
- PRODUCTVERSION 1,3,0,0
+ FILEVERSION    APP_VERSION_MAJOR,APP_VERSION_MINOR,APP_VERSION_PATCH,APP_VERSION_BUILD
+ PRODUCTVERSION APP_VERSION_MAJOR,APP_VERSION_MINOR,APP_VERSION_PATCH,APP_VERSION_BUILD
  FILEOS			VOS__WINDOWS32
  FILETYPE		VFT_APP
  FILESUBTYPE	VFT2_UNKNOWN
@@ -160,11 +160,11 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "kitbyte"
             VALUE "FileDescription", "EasyLauncher"
-            VALUE "FileVersion", "1.3.0.0"
+            VALUE "FileVersion", APP_VERSION_TEXT
             VALUE "InternalName", "WindowsP.exe"
             VALUE "LegalCopyright", "Copyright (C) 2025"
             VALUE "OriginalFilename", "EasyLauncher.exe"
-            VALUE "ProductVersion", "1.3.0.0"
+            VALUE "ProductVersion", APP_VERSION_TEXT
         END
     END
     BLOCK "VarFileInfo"

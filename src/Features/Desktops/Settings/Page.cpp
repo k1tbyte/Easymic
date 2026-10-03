@@ -169,7 +169,7 @@ namespace {
     }
 
     void _removeWindow() {
-        const int row = ListView_GetNextItem(_item(IdList), -1, LVNI_SELECTED);
+        const int row = Controls::Selected(_item(IdList));
         if (const DesktopPreset* preset = _existing(); preset && row >= 0 && row < static_cast<int>(preset->Windows.size())) {
             _presetOrNew().Windows.erase(_presetOrNew().Windows.begin() + row);
             _fillDesktop();
@@ -281,8 +281,8 @@ namespace {
         add(WC_EDITW, L"", ES_AUTOHSCROLL | WS_TABSTOP, {30, 19, width - 50, 31}, IdName, WS_EX_CLIENTEDGE);
         add(WC_BUTTONW, L"Delete", BS_PUSHBUTTON | WS_TABSTOP, {width - 46, 18, width, 32}, IdDelete);
         add(WC_STATICW, L"", SS_OWNERDRAW, {0, BodyTop, PreviewRight, BodyBottom}, IdPreview);
-        const HWND list = add(WC_LISTVIEWW, L"", LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS | LVS_NOSORTHEADER | WS_TABSTOP,
-                              {PreviewRight + ButtonGap, BodyTop, width, BodyBottom}, IdList, WS_EX_CLIENTEDGE);
+        Controls::List(page, _panel, {PreviewRight + ButtonGap, BodyTop, width, BodyBottom}, IdList, {L"App", L"Place"},
+                       LVS_NOSORTHEADER);
 
         int left = 0;
         for (const RowButton& button : RowButtons) {
@@ -290,12 +290,6 @@ namespace {
             left += button.Width + ButtonGap;
         }
         add(WC_BUTTONW, L"Arrange now", BS_PUSHBUTTON | WS_TABSTOP, {width - ArrangeWidth, ButtonsTop, width, PanelHeight}, IdArrange);
-
-        ListView_SetExtendedListViewStyle(list, LVS_EX_FULLROWSELECT);
-        LVCOLUMNW column{.mask = LVCF_TEXT, .pszText = const_cast<wchar_t*>(L"App")};
-        ListView_InsertColumn(list, 0, &column);
-        column.pszText = const_cast<wchar_t*>(L"Place");
-        ListView_InsertColumn(list, 1, &column);
 
         _shellNames = VirtualDesktops::Names();
         _selected = std::clamp(_selected, 0, std::max(_desktopCount() - 1, 0));

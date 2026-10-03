@@ -19,8 +19,7 @@ namespace {
     AppConfig* _config = nullptr;
 
     void _syncButtons(HWND panel) {
-        const int selected = ListView_GetNextItem(GetDlgItem(panel, IdList), -1, LVNI_SELECTED);
-        EnableWindow(GetDlgItem(panel, IdRemove), selected >= 0);
+        EnableWindow(GetDlgItem(panel, IdRemove), Controls::Selected(GetDlgItem(panel, IdList)) >= 0);
     }
 
     void _fill(HWND panel) {
@@ -60,7 +59,7 @@ namespace {
     }
 
     void _remove(HWND panel) {
-        const int row = ListView_GetNextItem(GetDlgItem(panel, IdList), -1, LVNI_SELECTED);
+        const int row = Controls::Selected(GetDlgItem(panel, IdList));
         auto apps = KeyboardExclusions::Parse(_config->Keyboard.Exclude);
         if (row < 0 || row >= static_cast<int>(apps.size())) {
             return;
@@ -107,11 +106,7 @@ void ExcludedApps::Create(HWND page, const RECT& cell, const int id, AppConfig& 
     };
 
     add(WC_STATICW, L"No conversion in these apps (.exe)", SS_LEFT, {0, 0, width, 8}, -1);
-    const HWND list = add(WC_LISTVIEWW, L"", LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS | LVS_NOCOLUMNHEADER
-                          | WS_TABSTOP, {0, 11, width, height - 18}, IdList, WS_EX_CLIENTEDGE);
-    ListView_SetExtendedListViewStyle(list, LVS_EX_FULLROWSELECT);
-    LVCOLUMNW column{};
-    ListView_InsertColumn(list, 0, &column);
+    Controls::List(page, panel, {0, 11, width, height - 18}, IdList, {L""}, LVS_NOCOLUMNHEADER);
     add(WC_COMBOBOXW, L"", CBS_DROPDOWN | CBS_AUTOHSCROLL | WS_TABSTOP | WS_VSCROLL,
         {0, height - 14, width - 108, height + 70}, IdCombo);
     add(WC_BUTTONW, L"Add", BS_PUSHBUTTON | WS_TABSTOP, {width - 104, height - 14, width - 54, height}, IdAdd);

@@ -1,6 +1,8 @@
 #include "UpdateManager.hpp"
 
 #include <algorithm>
+#include <array>
+#include <cstdlib>
 #include <optional>
 #include <vector>
 #include <wininet.h>
@@ -12,7 +14,6 @@
 #include "Resources/Resource.h"
 #include "Settings/DialogControls.hpp"
 #include "Str.hpp"
-#include "System/Version.hpp"
 #include "definitions.h"
 
 #pragma comment(lib, "wininet.lib")
@@ -109,14 +110,26 @@ namespace {
         return downloadPath;
     }
 
-    std::wstring _executablePath() {
-        wchar_t path[MAX_PATH];
-        const DWORD length = GetModuleFileNameW(nullptr, path, MAX_PATH);
-        return length == MAX_PATH ? std::wstring{} : std::wstring(path, length);
-    }
-
     std::wstring _previousPath(const std::wstring& executable) {
         return executable + L".old";
+    }
+
+    /// "v1.2.3", "1.2.3.4" or "1.2.3-beta": a pre-release suffix is dropped, an unparseable part stays zero.
+    std::array<long, 4> _version(const char* text) {
+        std::array<long, 4> parts{};
+        if (*text == 'v') {
+            ++text;
+        }
+        for (long& part : parts) {
+            char* next = nullptr;
+            part = strtol(text, &next, 10);
+            // strtol would read the "-1" of a pre-release suffix as minus one
+            if (next == text || *next != '.') {
+                break;
+            }
+            text = next + 1;
+        }
+        return parts;
     }
 }
 
@@ -149,7 +162,7 @@ void UpdateManager::CheckForUpdatesAsync() {
         const auto asset = std::ranges::find_if(release.assets, [](const UpdateJson::GitHubAsset& candidate) {
             return candidate.name.ends_with(".exe");
         });
-        if (asset == release.assets.end() || !(Version(release.tag_name) > Version::App())) {
+        if (asset == release.assets.end() || _version(release.tag_name.c_str()) <= _version(APP_VERSION_TEXT)) {
             return;
         }
 
@@ -193,7 +206,7 @@ void UpdateManager::DownloadAndInstallUpdate() {
 }
 
 bool UpdateManager::ApplyUpdate(const std::wstring& downloaded) {
-    const std::wstring executable = _executablePath();
+    const std::wstring executable = File::ExePath();
     if (executable.empty()) {
         return false;
     }
@@ -224,7 +237,7 @@ void UpdateManager::RelaunchIfInstalled() const {
         return;
     }
 
-    std::wstring command = L"\"" + _executablePath() + L"\"";
+    std::wstring command = L"\"" + File::ExePath() + L"\"";
     STARTUPINFOW startup{.cb = sizeof(startup)};
     PROCESS_INFORMATION process{};
     if (!CreateProcessW(nullptr, command.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &startup, &process)) {
@@ -236,7 +249,7 @@ void UpdateManager::RelaunchIfInstalled() const {
 }
 
 void UpdateManager::DeleteStaleExecutable() {
-    if (const std::wstring executable = _executablePath(); !executable.empty()) {
+    if (const std::wstring executable = File::ExePath(); !executable.empty()) {
         DeleteFileW(_previousPath(executable).c_str());
     }
 }

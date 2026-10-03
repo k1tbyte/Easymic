@@ -21,7 +21,7 @@ namespace {
     std::vector<WordRule>& _rules() { return _config->Keyboard.Learned.Rules; }
 
     int _selected(HWND panel) {
-        return ListView_GetNextItem(GetDlgItem(panel, IdList), -1, LVNI_SELECTED);
+        return Controls::Selected(GetDlgItem(panel, IdList));
     }
 
     void _syncButtons(HWND panel) {
@@ -46,8 +46,7 @@ namespace {
         }
         Controls::FitColumns(list, {40, 25, 15});
         if (select >= 0) {
-            ListView_SetItemState(list, select, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
-            ListView_EnsureVisible(list, select, FALSE);
+            Controls::Select(list, select);
         }
         _syncButtons(panel);
     }
@@ -112,13 +111,8 @@ void RulesPage::Create(HWND page, const RECT& cell, const int id, AppConfig& con
     };
 
     add(WC_STATICW, L"Words as typed in the wrong layout", SS_LEFT, {0, 0, width, 8}, -1);
-    const HWND list = add(WC_LISTVIEWW, L"", LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS | LVS_NOSORTHEADER
-                          | WS_TABSTOP, {0, 11, width, height - 18}, IdList, WS_EX_CLIENTEDGE);
-    ListView_SetExtendedListViewStyle(list, LVS_EX_FULLROWSELECT);
-    for (const wchar_t* title : {L"Pattern", L"Condition", L"Case", L"Action"}) {
-        LVCOLUMNW column{.mask = LVCF_TEXT, .pszText = const_cast<wchar_t*>(title)};
-        ListView_InsertColumn(list, Header_GetItemCount(ListView_GetHeader(list)), &column);
-    }
+    Controls::List(page, panel, {0, 11, width, height - 18}, IdList, {L"Pattern", L"Condition", L"Case", L"Action"},
+                   LVS_NOSORTHEADER);
     add(WC_BUTTONW, L"Add...", BS_PUSHBUTTON | WS_TABSTOP, {0, height - 14, 50, height}, IdAdd);
     add(WC_BUTTONW, L"Edit...", BS_PUSHBUTTON | WS_TABSTOP, {54, height - 14, 104, height}, IdEdit);
     add(WC_BUTTONW, L"Remove", BS_PUSHBUTTON | WS_TABSTOP, {108, height - 14, 158, height}, IdRemove);

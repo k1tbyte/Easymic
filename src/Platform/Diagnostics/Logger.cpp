@@ -1,107 +1,93 @@
 #include "Logger.hpp"
+
+#include <cstdarg>
 #include <cstdio>
+#include <mutex>
 #include <windows.h>
 
 #include "Platform/File.hpp"
 
-std::wstring Logger::_logFilePath;
-std::mutex Logger::_logMutex;
-std::once_flag Logger::_initFlag;
-Event<Logger::Level, const std::string&, const std::string&> Logger::OnLogAdded;
+namespace Logger {
 
+namespace {
 
-void Logger::Initialize() {
-    std::call_once(_initFlag, [] {
-        std::lock_guard lock(_logMutex);
-        _logFilePath = File::NextToExe(L"easylauncher.log");
-        CheckLogFileSize();
-    });
-}
+    constexpr DWORD MaxLogSize = 5 * 1024 * 1024;
 
-void Logger::CheckLogFileSize() {
-    WIN32_FILE_ATTRIBUTE_DATA info;
-    if (GetFileAttributesExW(_logFilePath.c_str(), GetFileExInfoStandard, &info)
-        && (info.nFileSizeHigh || info.nFileSizeLow > MAX_LOG_SIZE)) {
-        DeleteFileW(_logFilePath.c_str());
-    }
-}
+    std::wstring _path;
+    std::mutex _mutex;
+    std::once_flag _opened;
 
-std::string Logger::FormatString(const char* format, va_list args) {
-    va_list argsCopy;
-    va_copy(argsCopy, args);
-    const int size = vsnprintf(nullptr, 0, format, argsCopy);
-    va_end(argsCopy);
-
-    if (size < 0) {
-        return "Format error";
-    }
-
-    std::string result(size, '\0');
-    vsnprintf(result.data(), size + 1, format, args);
-    return result;
-}
-
-void Logger::LogImpl(Level level, const std::string& message) {
-    Initialize();
-    if (_logFilePath.empty()) {
-        return;
-    }
-
-    std::string formattedEntry;
-    {
-        std::lock_guard lock(_logMutex);
-        formattedEntry = FormatLogEntry(level, message);
-
-        // CRLF: the log ends up in an edit control
-        std::string line;
-        for (const char c : formattedEntry) {
-            if (c == '\n') {
-                line += '\r';
+    /// The first call picks the file and starts it over once it has grown past MaxLogSize.
+    void _open() {
+        std::call_once(_opened, [] {
+            _path = File::NextToExe(L"easylauncher.log");
+            WIN32_FILE_ATTRIBUTE_DATA info;
+            if (GetFileAttributesExW(_path.c_str(), GetFileExInfoStandard, &info)
+                && (info.nFileSizeHigh || info.nFileSizeLow > MaxLogSize)) {
+                DeleteFileW(_path.c_str());
             }
-            line += c;
-        }
-        File::Write(_logFilePath.c_str(), line + "\r\n", true);
+        });
     }
 
-    // No lock held: a subscriber that has to reach the UI thread would deadlock against the UI thread's own logging
-    OnLogAdded(level, message, formattedEntry);
-}
+    const char* _levelName(const Level level) {
+        switch (level) {
+            case Level::Info:    return "INFO";
+            case Level::Warning: return "WARN";
+            default:             return "ERROR";
+        }
+    }
 
-void Logger::Log(Level level, const char* format, ...) {
+    std::string _format(const char* format, va_list args) {
+        va_list copy;
+        va_copy(copy, args);
+        const int size = vsnprintf(nullptr, 0, format, copy);
+        va_end(copy);
+        if (size < 0) {
+            return "Format error";
+        }
+
+        std::string result(size, '\0');
+        vsnprintf(result.data(), size + 1, format, args);
+        return result;
+    }
+
+} // anonymous namespace
+
+void Log(const Level level, const char* format, ...) {
     va_list args;
     va_start(args, format);
-    std::string message = FormatString(format, args);
+    const std::string message = _format(format, args);
     va_end(args);
 
-    LogImpl(level, message);
-}
-
-std::string Logger::GetLogText() {
-    Initialize();
-    if (_logFilePath.empty()) {
-        return {};
-    }
-
-    std::lock_guard lock(_logMutex);
-    return File::Read(_logFilePath.c_str()).value_or(std::string{});
-}
-
-std::string Logger::FormatLogEntry(Level level, const std::string& message) {
     SYSTEMTIME time;
     GetLocalTime(&time);
-
     char header[32];
-    snprintf(header, sizeof(header), "[%04u-%02u-%02u %02u:%02u] [%s] ",
-             time.wYear, time.wMonth, time.wDay, time.wHour, time.wMinute, LevelToString(level));
+    snprintf(header, sizeof(header), "[%04u-%02u-%02u %02u:%02u] [%s] ", time.wYear, time.wMonth, time.wDay,
+             time.wHour, time.wMinute, _levelName(level));
 
-    return header + message;
+    // CRLF: the log ends up in an edit control
+    std::string line = header;
+    for (const char c : message) {
+        if (c == '\n') {
+            line += '\r';
+        }
+        line += c;
+    }
+    line += "\r\n";
+
+    _open();
+    {
+        std::lock_guard lock(_mutex);
+        File::Write(_path.c_str(), line, true);
+    }
+    // No lock held: a subscriber that has to reach the UI thread would deadlock against the UI thread's own logging
+    OnLogAdded();
 }
 
-const char* Logger::LevelToString(Level level) {
-    switch (level) {
-        case Level::Info:    return "INFO";
-        case Level::Warning: return "WARN";
-        case Level::Error:   return "ERROR";
-        default:             return "UNKNOWN";
-    }
+std::string GetLogText() {
+    _open();
+    std::lock_guard lock(_mutex);
+    return File::Read(_path.c_str()).value_or(std::string{});
+}
+
 }

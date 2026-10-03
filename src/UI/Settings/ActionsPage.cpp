@@ -42,7 +42,7 @@ namespace {
     }
 
     int _selected(const HWND panel) {
-        return ListView_GetNextItem(_list(panel), -1, LVNI_SELECTED);
+        return Controls::Selected(_list(panel));
     }
 
     ActionEntry* _entryAt(const int row) {
@@ -85,7 +85,7 @@ namespace {
 
         Controls::FitColumns(list, {45});
         if (select >= 0 && select < static_cast<int>(_shown.size())) {
-            ListView_SetItemState(list, select, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
+            Controls::Select(list, select);
         }
         _syncButtons(panel);
     }
@@ -97,8 +97,7 @@ namespace {
         });
         if (verb && !ActionEditor::Create(GetAncestor(panel, GA_ROOT), *_config, *verb).empty()) {
             _fill(panel);
-            const int last = static_cast<int>(_shown.size()) - 1;
-            ListView_SetItemState(_list(panel), last, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
+            Controls::Select(_list(panel), static_cast<int>(_shown.size()) - 1);
         }
     }
 
@@ -202,14 +201,8 @@ namespace {
             TabCtrl_InsertItem(tabs, TabCtrl_GetItemCount(tabs), &tab);
         }
 
-        const HWND list = Controls::Create(page, panel, WC_LISTVIEWW, L"",
-                                           LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS | WS_TABSTOP,
-                                           {0, 16, width, height - 18}, IdList, WS_EX_CLIENTEDGE);
-        ListView_SetExtendedListViewStyle(list, LVS_EX_FULLROWSELECT | LVS_EX_GRIDLINES | LVS_EX_LABELTIP);
-        LVCOLUMNW column{.mask = LVCF_TEXT, .pszText = const_cast<wchar_t*>(L"Action")};
-        ListView_InsertColumn(list, 0, &column);
-        column.pszText = const_cast<wchar_t*>(L"Arguments");
-        ListView_InsertColumn(list, 1, &column);
+        Controls::List(page, panel, {0, 16, width, height - 18}, IdList, {L"Action", L"Arguments"}, 0,
+                       LVS_EX_GRIDLINES | LVS_EX_LABELTIP);
 
         const struct { const wchar_t* Text; int Id; } buttons[] = {
             {L"Add...", IdAdd}, {L"Edit...", IdEdit}, {L"Delete", IdDelete}, {L"Move up", IdUp}, {L"Move down", IdDown}};

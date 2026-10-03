@@ -18,12 +18,6 @@ using Microsoft::WRL::ComPtr;
 #define DEV_NAME    "k1tbyte"
 #define REPO_URL    "https://github.com/" DEV_NAME "/" REPO_NAME
 
-#define CHECK_HR(hr, msg) \
-    if (FAILED(hr)) { \
-        LOG_ERROR("%s: 0x%08lX", msg, hr); \
-        return false; \
-    }
-
 #define LOGGING_ENABLED 0
 
 // Format must be a literal: a runtime string with a stray '%' reads arguments that were never passed.

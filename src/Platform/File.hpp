@@ -45,9 +45,15 @@ namespace File {
         return done && (append || MoveFileExW(temp.c_str(), path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH));
     }
 
-    inline std::wstring NextToExe(const std::wstring_view name) {
+    /// Empty when the call fails or the path does not fit MAX_PATH.
+    inline std::wstring ExePath() {
         wchar_t path[MAX_PATH];
-        const std::wstring_view exe(path, GetModuleFileNameW(nullptr, path, MAX_PATH));
-        return std::wstring(exe.substr(0, exe.find_last_of(L'\\') + 1)).append(name);
+        const DWORD length = GetModuleFileNameW(nullptr, path, MAX_PATH);
+        return length == MAX_PATH ? std::wstring{} : std::wstring(path, length);
+    }
+
+    inline std::wstring NextToExe(const std::wstring_view name) {
+        const std::wstring exe = ExePath();
+        return exe.substr(0, exe.find_last_of(L'\\') + 1).append(name);
     }
 }

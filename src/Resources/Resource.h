@@ -1,5 +1,15 @@
 #pragma once
 
+// The release version: the VERSIONINFO block and the update check read it
+#define APP_VERSION_MAJOR 1
+#define APP_VERSION_MINOR 3
+#define APP_VERSION_PATCH 0
+#define APP_VERSION_BUILD 0
+#define APP_STRINGIZE_(x) #x
+#define APP_STRINGIZE(x) APP_STRINGIZE_(x)
+#define APP_VERSION_TEXT APP_STRINGIZE(APP_VERSION_MAJOR) "." APP_STRINGIZE(APP_VERSION_MINOR) "." \
+                         APP_STRINGIZE(APP_VERSION_PATCH) "." APP_STRINGIZE(APP_VERSION_BUILD)
+
 //////////////////////////////////////////////////////////////////////////////
 // Common resources (Icons, Sounds, Menus)
 //////////////////////////////////////////////////////////////////////////////

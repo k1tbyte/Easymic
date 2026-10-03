@@ -35,6 +35,31 @@ namespace Controls {
         return Create(page, page, className, L"", WS_CLIPCHILDREN, cell, id, WS_EX_CONTROLPARENT);
     }
 
+    /// A single-select report list, full-row select, with its columns in order.
+    inline HWND List(HWND dialog, HWND parent, const RECT& cell, const int id,
+                     std::initializer_list<const wchar_t*> columns, const DWORD style = 0, const DWORD extended = 0) {
+        const HWND list = Create(dialog, parent, WC_LISTVIEWW, L"",
+                                 LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS | WS_TABSTOP | style, cell, id,
+                                 WS_EX_CLIENTEDGE);
+        ListView_SetExtendedListViewStyle(list, LVS_EX_FULLROWSELECT | extended);
+        int index = 0;
+        for (const wchar_t* title : columns) {
+            LVCOLUMNW column{.mask = LVCF_TEXT, .pszText = const_cast<wchar_t*>(title)};
+            ListView_InsertColumn(list, index++, &column);
+        }
+        return list;
+    }
+
+    /// -1 when nothing is selected.
+    inline int Selected(HWND list) {
+        return ListView_GetNextItem(list, -1, LVNI_SELECTED);
+    }
+
+    inline void Select(HWND list, const int row) {
+        ListView_SetItemState(list, row, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
+        ListView_EnsureVisible(list, row, FALSE);
+    }
+
     /// Call after a fill: a vertical scroll bar that appeared narrows the client.
     inline void FitColumns(HWND list, std::initializer_list<int> percents) {
         RECT client;

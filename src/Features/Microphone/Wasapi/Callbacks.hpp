@@ -10,6 +10,15 @@
 #include "Event.hpp"
 #include "definitions.h"
 
+/// Returns false from the calling function on a failed HRESULT.
+#define CHECK_HR(hr, msg)                                \
+    do {                                                 \
+        if (FAILED(hr)) {                                \
+            LOG_ERROR("%s: 0x%08lX", msg, hr);           \
+            return false;                                \
+        }                                                \
+    } while (0)
+
 /// Heap only: its lifetime is the refcount.
 template <typename Interface>
 class ComObject : public Interface {

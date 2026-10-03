@@ -222,19 +222,8 @@ namespace {
 } // anonymous namespace
 
 void ActionList::Create(HWND page, const RECT& cell, AppConfig& cfg) {
-    const HWND list = Controls::Create(page, page, WC_LISTVIEWW, L"",
-                                       LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS | WS_TABSTOP,
-                                       cell, IDC_HOTKEYS_LIST, WS_EX_CLIENTEDGE);
-    SendMessageW(list, LVM_SETEXTENDEDLISTVIEWSTYLE, 0, LVS_EX_FULLROWSELECT | LVS_EX_GRIDLINES | LVS_EX_LABELTIP);
-
-    const wchar_t* titles[] = {L"Action", L"Hotkey", L"Arguments"};
-    LVCOLUMNW column{.mask = LVCF_TEXT | LVCF_SUBITEM};
-    for (int i = 0; i < static_cast<int>(std::size(titles)); i++) {
-        column.iSubItem = i;
-        column.pszText = const_cast<wchar_t*>(titles[i]);
-        SendMessageW(list, LVM_INSERTCOLUMNW, i, (LPARAM)&column);
-    }
-
+    const HWND list = Controls::List(page, page, cell, IDC_HOTKEYS_LIST, {L"Action", L"Hotkey", L"Arguments"}, 0,
+                                     LVS_EX_GRIDLINES | LVS_EX_LABELTIP);
     SetWindowSubclass(page, _pageProc, 0, reinterpret_cast<DWORD_PTR>(&cfg));
     _fill(list, cfg);
 }

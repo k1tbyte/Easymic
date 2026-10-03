@@ -56,7 +56,6 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
         winmm
         gdiplus
         comctl32
-        version
         wininet
         taskschd
         shell32
@@ -96,9 +95,9 @@ target_compile_options(${PROJECT_NAME} PRIVATE
         /GR-                     # disable RTTI
 )
 
-# Resource.rc carries the manifest; wininet and version are used once, oleacc only for password checks
+# Resource.rc carries the manifest; wininet is used once, oleacc only for password checks
 target_link_options(${PROJECT_NAME} PRIVATE /MANIFEST:NO
-        /DELAYLOAD:wininet.dll /DELAYLOAD:version.dll /DELAYLOAD:oleacc.dll)
+        /DELAYLOAD:wininet.dll /DELAYLOAD:oleacc.dll)
 
 if(IS_RELEASE)
     # /Gw + /OPT:REF drop unreferenced data and code, /OPT:ICF folds the identical
@@ -142,7 +141,7 @@ add_unit_test(ActionUiTest
             src/Core/ActionLibrary.cpp src/Core/Hotkeys/KeyNames.cpp
             src/UI/Settings/SettingsWindow.cpp src/UI/Settings/SettingsRows.cpp src/UI/Settings/ActionDialog.cpp
             src/UI/Settings/ActionEditor.cpp src/UI/Settings/ActionList.cpp src/UI/Settings/ActionsPage.cpp
-            src/Platform/Windowing/Foreground.cpp src/Platform/Windowing/WindowCatalog.cpp src/Platform/System/Version.cpp
+            src/Platform/Windowing/Foreground.cpp src/Platform/Windowing/WindowCatalog.cpp
             src/Platform/Diagnostics/Logger.cpp
     INCLUDES src src/Core src/Platform src/UI
     LIBS comctl32 comdlg32 dwmapi gdiplus winmm
@@ -197,7 +196,7 @@ add_unit_test(KeyboardUiTest
             ${KEYBOARD_SETTINGS_FILES}
             src/Features/Keyboard/Autocorrect/Rules/UserRules.cpp src/Features/Keyboard/Layout/InputLanguage.cpp
             src/Features/Keyboard/Convert/Pack.cpp src/Features/Keyboard/Convert/Alphabet.cpp
-            src/Platform/Windowing/Foreground.cpp src/Platform/Windowing/WindowCatalog.cpp src/Platform/System/Version.cpp
+            src/Platform/Windowing/Foreground.cpp src/Platform/Windowing/WindowCatalog.cpp
             src/Platform/Diagnostics/Logger.cpp
     INCLUDES src src/Core src/Platform src/UI
     LIBS comctl32 comdlg32 dwmapi gdiplus

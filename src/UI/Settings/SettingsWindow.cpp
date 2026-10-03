@@ -9,8 +9,6 @@
 #include "System/UACService.hpp"
 #include "Windowing/Controls.hpp"
 #include "Resources/Resource.h"
-#include "System/Version.hpp"
-#include "Str.hpp"
 #include "definitions.h"
 
 namespace {
@@ -146,7 +144,7 @@ INT_PTR SettingsWindow::OnInitDialog() {
     SendMessageW(_hwnd, WM_SETICON, ICON_BIG, (LPARAM)icon);
     SendMessageW(_hwnd, WM_SETICON, ICON_SMALL, (LPARAM)icon);
 
-    SetDlgItemTextW(_hwnd, IDC_SETTINGS_VERSION, Str::Utf8ToWide(Version::App().GetFullFormat()).c_str());
+    SetDlgItemTextW(_hwnd, IDC_SETTINGS_VERSION, L"" APP_VERSION_TEXT);
 
     SetWindowSubclass(_hwndTreeView, TreeViewSubclassProc, 0, reinterpret_cast<DWORD_PTR>(this));
     PopulateTreeView();
