@@ -80,6 +80,10 @@ namespace {
               "another case-sensitive text is another word");
         Check(UserRules::Conflict(words, _rule("Sens", WordMatch::Exact, false, true)) == Clash::Opposed,
               "the same case-sensitive text is opposed");
+        Check(UserRules::Conflict(words, _rule("SENS", WordMatch::Exact, false)) == Clash::Opposed,
+              "a taught never that ignores case is opposed to a case-sensitive always word");
+        Check(UserRules::Conflict(words, _rule("NOPE", WordMatch::Exact, true, true)) == Clash::Opposed,
+              "a case-sensitive always is opposed to a never word that ignores case");
         Check(UserRules::Conflict(words, _rule("never")) == Clash::Covered, "a never start covers an always word");
         Check(UserRules::Conflict(words, _rule("never", WordMatch::Exact, false)) == Clash::None,
               "a never word under a never start is only redundant");

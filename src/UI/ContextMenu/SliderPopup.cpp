@@ -29,6 +29,8 @@ namespace {
         }
         if (message == WM_ACTIVATE && LOWORD(wParam) == WA_INACTIVE && state) {
             state->Open = false;
+            // Sent inside GetMessageW, which would wait on for the next posted message
+            PostMessageW(popup, WM_NULL, 0, 0);
             return 0;
         }
         return DefWindowProcW(popup, message, wParam, lParam);

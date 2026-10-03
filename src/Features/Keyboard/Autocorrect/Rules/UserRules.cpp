@@ -98,15 +98,17 @@ namespace {
         if (!Normalize(rule)) {
             return Clash::None;
         }
-        const std::wstring key = _key(rule);
+        const std::wstring text = Str::Utf8ToWide(rule.Text);
+        // A rule that ignores case meets the other on every case variant
         const bool opposed = std::ranges::any_of(words.Rules, [&](const WordRule& existing) {
-            return existing.Match == rule.Match && existing.CaseSensitive == rule.CaseSensitive
-                   && existing.Always != rule.Always && _key(existing) == key;
+            const bool caseSensitive = existing.CaseSensitive && rule.CaseSensitive;
+            return existing.Match == rule.Match && existing.Always != rule.Always
+                   && _fold(Str::Utf8ToWide(existing.Text), caseSensitive) == _fold(text, caseSensitive);
         });
         if (opposed) {
             return Clash::Opposed;
         }
-        return rule.Always && Compiled(words).Answer(Str::Utf8ToWide(rule.Text)) == false ? Clash::Covered : Clash::None;
+        return rule.Always && Compiled(words).Answer(text) == false ? Clash::Covered : Clash::None;
     }
 
     Compiled::Compiled(const LearnedWords& words) {
