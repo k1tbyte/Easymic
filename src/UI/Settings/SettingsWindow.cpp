@@ -13,6 +13,8 @@
 
 namespace {
     constexpr COLORREF VersionLabelColor = RGB(128, 128, 128);
+    /// Below the ids SettingsRows generates for a page's rows.
+    constexpr int TabsId = 900;
 
     bool ScrollPage(HWND page, UINT message, WPARAM wParam) {
         SCROLLINFO info{.cbSize = sizeof(info), .fMask = SIF_ALL};
@@ -294,7 +296,7 @@ void SettingsWindow::ShowPage(const SettingsPage& page) {
         MapDialogRect(_hwndContentDialog, &unit);
         _hwndTabs = Controls::Create(_hwndContentDialog, _hwndContentDialog, WC_TABCONTROLW, L"",
                                      WS_TABSTOP | WS_CLIPSIBLINGS,
-                                     {0, 0, MulDiv(client.right, 100, unit.right), 14}, 900);
+                                     {0, 0, MulDiv(client.right, 100, unit.right), 14}, TabsId);
         for (size_t i = 0; i < _tabs.size(); ++i) {
             TCITEMW item{.mask = TCIF_TEXT, .pszText = const_cast<wchar_t*>(_tabs[i].Title)};
             TabCtrl_InsertItem(_hwndTabs, static_cast<int>(i), &item);

@@ -7,7 +7,7 @@
 #include "Features/Desktops/Settings/Page.hpp"
 #include "Features/Desktops/Placement/Placer.hpp"
 #include "Str.hpp"
-#include "Features/Desktops/Placement/Target.hpp"
+#include "Features/Desktops/Target.hpp"
 #include "Tracker.hpp"
 #include "VirtualDesktops.hpp"
 

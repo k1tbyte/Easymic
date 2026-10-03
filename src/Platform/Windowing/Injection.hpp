@@ -5,16 +5,6 @@
 /// MSVC gives no way to measure a function, so the copy takes more than any thread function needs.
 inline constexpr SIZE_T ShellcodeSize = 2048;
 
-/// A function of another architecture would run as garbage and take that process down.
-inline bool _sameMachine(const HANDLE process) {
-    const auto machineOf = [](const HANDLE handle) {
-        USHORT guest = 0, host = 0;
-        return IsWow64Process2(handle, &guest, &host) ? (guest ? guest : host) : USHORT{0};
-    };
-    const USHORT target = machineOf(process);
-    return target && target == machineOf(GetCurrentProcess());
-}
-
 /// Runs a position-independent function with its parameters in another process; `returns` frees the copy once it ends.
 /// Release builds only: a Debug build copies an incremental-link jump thunk instead of the function.
 template<typename T>
@@ -30,7 +20,12 @@ inline bool InjectShellcode(DWORD pid, const T& params, PVOID function, bool ret
     if (!process) {
         return false;
     }
-    if (!_sameMachine(process)) {
+    // A function of another architecture would run as garbage and take that process down
+    const auto machineOf = [](const HANDLE handle) {
+        USHORT guest = 0, host = 0;
+        return IsWow64Process2(handle, &guest, &host) ? (guest ? guest : host) : USHORT{0};
+    };
+    if (const USHORT machine = machineOf(process); !machine || machine != machineOf(GetCurrentProcess())) {
         CloseHandle(process);
         return false;
     }

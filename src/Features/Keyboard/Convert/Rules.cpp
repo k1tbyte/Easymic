@@ -64,7 +64,7 @@ void Rules::_add(std::wstring_view line) {
     kind |= flags.contains(L'E') ? Exception : 0;
     kind |= flags.contains(L'C') ? CaseSensitive : 0;
     kind |= std::ranges::any_of(line, [](const wchar_t c) { return ScriptOf(c) == CyrillicScript; }) ? Cyrillic : 0;
-    _keys.push_back(_hash(kind, kind & CaseSensitive ? std::wstring(line) : Str::Lower(line)));
+    _keys.push_back(kind & CaseSensitive ? _hash(kind, line) : _hash(kind, Str::Lower(line)));
     _longest = std::max(_longest, line.size());
 }
 

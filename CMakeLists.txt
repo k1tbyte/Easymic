@@ -182,7 +182,7 @@ add_unit_test(CommandLineTest
     INCLUDES src)
 
 add_unit_test(TargetTest
-    SOURCES tests/Desktops/TargetTest.cpp src/Features/Desktops/Placement/Target.cpp
+    SOURCES tests/Desktops/TargetTest.cpp src/Features/Desktops/Target.cpp
     INCLUDES src)
 
 add_unit_test(TilesTest

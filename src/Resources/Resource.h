@@ -16,7 +16,6 @@
 
 // Icons
 #define IDI_APP             4
-#define IDI_MIC	            5
 #define IDI_MIC_MUTED		6
 #define IDI_MIC_UNMUTED		7
 #define IDI_MIC_ACTIVE		8
