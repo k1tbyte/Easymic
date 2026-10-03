@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <commctrl.h>
-#include <string>
 
 #include "SettingsPages.hpp"
 #include "SettingsRows.hpp"
