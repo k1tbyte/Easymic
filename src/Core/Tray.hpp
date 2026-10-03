@@ -6,6 +6,7 @@
 #include <vector>
 #include <windows.h>
 
+#include "Dispatcher.hpp"
 #include "OrderedInsert.hpp"
 
 /// UI thread only. The icon is one slot the user gives to a provider; every provider's menu item is listed.
@@ -31,13 +32,12 @@ namespace Tray {
         InsertByOrder(Providers, provider);
     }
 
-    /// Any thread: the UI side posts.
-    inline void (*Refresh)() = nullptr;
+    /// The frame repaints the icon and tooltip on it.
+    inline constexpr UINT WM_REFRESH = WM_APP + 3;
 
+    /// Any thread; nothing to do before the frame exists.
     inline void Changed() {
-        if (Refresh) {
-            Refresh();
-        }
+        Dispatcher::PostUi(WM_REFRESH);
     }
 
     inline std::vector<const TrayProvider*> Choices() {

@@ -19,7 +19,9 @@ namespace Dispatcher {
     inline constexpr UINT WM_DISPATCH_RUN = WM_APP + 20;
 
     void BindUi(HWND target);
-    /// Dropped when no window is bound: at shutdown there is no loop left to run it.
+    /// Any thread. False before a window is bound or once it is gone: the caller still owns what lParam points to.
+    bool PostUi(UINT message, WPARAM wParam = 0, LPARAM lParam = 0);
+    /// Dropped when no window takes it.
     void ToUi(std::function<void()> action);
     void RunPosted(LPARAM lParam);
 }

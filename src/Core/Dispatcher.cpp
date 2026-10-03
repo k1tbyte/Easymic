@@ -1,5 +1,6 @@
 #include "Dispatcher.hpp"
 
+#include <atomic>
 #include <condition_variable>
 #include <deque>
 #include <exception>
@@ -45,7 +46,8 @@ namespace {
         }
     }
 
-    HWND _uiTarget = nullptr;
+    /// Module threads start before the frame binds it.
+    std::atomic<HWND> _uiTarget = nullptr;
 
 } // anonymous namespace
 
@@ -92,14 +94,19 @@ void BindUi(const HWND target) {
     _uiTarget = target;
 }
 
+bool PostUi(const UINT message, const WPARAM wParam, const LPARAM lParam) {
+    const HWND target = _uiTarget;
+    return target && PostMessageW(target, message, wParam, lParam);
+}
+
 void ToUi(std::function<void()> action) {
-    if (!action || !_uiTarget) {
+    if (!action) {
         return;
     }
 
     // RunPosted owns the heap copy once posted; a failed post frees it here
     auto* posted = new std::function<void()>(std::move(action));
-    if (!PostMessageW(_uiTarget, WM_DISPATCH_RUN, 0, reinterpret_cast<LPARAM>(posted))) {
+    if (!PostUi(WM_DISPATCH_RUN, 0, reinterpret_cast<LPARAM>(posted))) {
         delete posted;
     }
 }

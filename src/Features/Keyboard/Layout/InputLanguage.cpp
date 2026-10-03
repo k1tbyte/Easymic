@@ -149,10 +149,7 @@ HKL SwitchNext(const std::span<const HKL> ring) {
 
     const size_t at = std::ranges::find(ring, LayoutOf(target)) - ring.begin();
     const HKL next = ring[at + 1 < ring.size() ? at + 1 : 0];
-
-    // A plain Win32 window needs the flag, a TSF app reads the handle: both are sent
-    return PostMessageW(target, WM_INPUTLANGCHANGEREQUEST, INPUTLANGCHANGE_FORWARD,
-                        reinterpret_cast<LPARAM>(next)) ? next : nullptr;
+    return SwitchTo(target, next) ? next : nullptr;
 }
 
 }

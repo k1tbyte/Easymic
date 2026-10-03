@@ -14,7 +14,7 @@ paths:
 - Desktops lane: the `vd.*` actions run on their own one-at-a-time threadpool lane, so a desktop
   animation never queues mute or volume behind it.
 - UI thread: windows and the config, reached with `Dispatcher::ToUi`. Overlay `Measure`/`Render`/`Tick`
-  run here only; `Overlay::Invalidate` may be called from any thread.
+  run here only; `Overlay::Changed` and `Tray::Changed` may be called from any thread.
 - WASAPI callbacks: atomics only. No register, unregister, wait or last release inside one: hand the work
   to the threadpool.
 - Threadpool: feature work that must not queue behind actions; what reads the config hops through `ToUi`.

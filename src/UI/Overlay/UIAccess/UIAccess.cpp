@@ -166,6 +166,12 @@ HWND UIAccess::GetOrCreateWindow(const char *key, DWORD exStyle, DWORD style) {
     }
 
     // The remote thread creates the window on its own time
-    Sleep(100);
-    return FindWindowByTitle(uiAccessPids, key);
+    for (int attempt = 0; attempt < 10; ++attempt) {
+        Sleep(50);
+        if (const HWND created = FindWindowByTitle(uiAccessPids, key)) {
+            return created;
+        }
+    }
+    LOG_ERROR("UIAccess window did not appear");
+    return nullptr;
 }

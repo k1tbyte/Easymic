@@ -45,7 +45,7 @@ namespace InputLanguage {
 
     std::string Iso639(HKL layout);
 
-    /// No INPUTLANGCHANGE_FORWARD: the handle alone names where to go.
+    /// No INPUTLANGCHANGE_FORWARD: with it, DefWindowProc takes the next installed layout and ignores the handle.
     inline bool SwitchTo(const HWND target, const HKL layout) {
         return PostMessageW(target, WM_INPUTLANGCHANGEREQUEST, 0, reinterpret_cast<LPARAM>(layout));
     }

@@ -144,4 +144,21 @@ std::string CanonicalApp(std::string_view exe) {
     return Str::WideToUtf8(Str::Lower(Str::Utf8ToWide(std::string(exe))));
 }
 
+void Raise(const HWND window) {
+    // AttachThreadInput needs a message queue on this thread
+    MSG message;
+    PeekMessageW(&message, nullptr, WM_USER, WM_USER, PM_NOREMOVE);
+
+    const HWND front = GetForegroundWindow();
+    const DWORD owner = front && !IsHungAppWindow(front) ? GetWindowThreadProcessId(front, nullptr) : 0;
+    const DWORD self = GetCurrentThreadId();
+    const bool attached = owner && owner != self && AttachThreadInput(self, owner, TRUE);
+    // BringWindowToTop does the activating, SetForegroundWindow alone is still refused
+    BringWindowToTop(window);
+    SetForegroundWindow(window);
+    if (attached) {
+        AttachThreadInput(self, owner, FALSE);
+    }
+}
+
 }

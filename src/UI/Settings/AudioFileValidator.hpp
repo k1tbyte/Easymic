@@ -12,7 +12,7 @@
 /// Picks a short PCM WAV file and tells the user why a rejected one will not do.
 namespace AudioFileValidator {
 
-    inline constexpr float MaxDurationSeconds = 3.0f;
+    inline constexpr int MaxDurationSeconds = 3;
 
     namespace Detail {
         struct WavHeader {

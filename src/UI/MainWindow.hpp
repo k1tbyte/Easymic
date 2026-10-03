@@ -24,8 +24,6 @@ public:
 
     /// From any thread, with no owner state: a captured command may answer after its action is gone.
     static void PostNotification(std::wstring text);
-    static void PostRelayout();
-    static void PostTrayRefresh();
 
 private:
     bool RegisterWindowClass() const;
@@ -53,12 +51,7 @@ private:
 
     UINT _taskbarCreatedMessage = 0;
 
-    /// Never cleared: a post to a destroyed window fails harmlessly, one to null queues a thread message nobody dispatches.
-    static inline HWND _postTarget = nullptr;
-
     static constexpr UINT WM_TRAYICON = WM_USER + 1;
     static constexpr UINT WM_SHOW_NOTIFICATION = WM_APP + 1;
-    static constexpr UINT WM_OVERLAY_RELAYOUT = WM_APP + 2;
-    static constexpr UINT WM_TRAY_REFRESH = WM_APP + 3;
     static constexpr UINT TrayMenuFirst = 41000;
 };

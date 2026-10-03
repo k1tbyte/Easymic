@@ -12,6 +12,7 @@
 #include "Core/Dispatcher.hpp"
 #include "Core/Feedback.hpp"
 #include "Platform/Str.hpp"
+#include "Platform/Windowing/Foreground.hpp"
 
 namespace {
 
@@ -30,20 +31,6 @@ namespace {
                                      _instance, nullptr);
         }
         return _owner;
-    }
-
-    /// A low-level hook is not input as far as the foreground lock goes. Sharing the foreground thread's input
-    /// queue for the one call lifts it; a hung thread is left alone, since its queue would stall ours.
-    void _takeForeground(const HWND window) {
-        const HWND foreground = GetForegroundWindow();
-        const DWORD owner = foreground && !IsHungAppWindow(foreground)
-                                ? GetWindowThreadProcessId(foreground, nullptr) : 0;
-        const DWORD self = GetCurrentThreadId();
-        const bool attached = owner && owner != self && AttachThreadInput(self, owner, TRUE);
-        SetForegroundWindow(window);
-        if (attached) {
-            AttachThreadInput(self, owner, FALSE);
-        }
     }
 
     /// Action worker.
@@ -100,7 +87,7 @@ namespace {
         const HWND owner = _ownerWindow();
         POINT at;
         GetCursorPos(&at);
-        _takeForeground(owner);
+        Foreground::Raise(owner);
         const auto chosen = static_cast<size_t>(
             TrackPopupMenu(menu, TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON, at.x, at.y, 0, owner, nullptr));
         // Without it the next click on the menu's owner is swallowed (KB135788)

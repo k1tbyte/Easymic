@@ -192,7 +192,7 @@ add_unit_test(TilesTest
 
 file(GLOB KEYBOARD_SETTINGS_FILES CONFIGURE_DEPENDS "${SRC_DIR}/Features/Keyboard/Settings/*.cpp")
 add_unit_test(KeyboardUiTest
-    SOURCES tests/Keyboard/KeyboardUiTest.cpp ${RESOURCE}
+    SOURCES tests/Keyboard/KeyboardUiTest.cpp ${RESOURCE} src/Core/Dispatcher.cpp
             src/UI/Settings/SettingsWindow.cpp src/UI/Settings/SettingsRows.cpp
             ${KEYBOARD_SETTINGS_FILES}
             src/Features/Keyboard/Autocorrect/Rules/UserRules.cpp src/Features/Keyboard/Layout/InputLanguage.cpp

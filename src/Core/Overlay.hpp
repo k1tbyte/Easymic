@@ -5,6 +5,7 @@
 #include <vector>
 #include <windows.h>
 
+#include "Dispatcher.hpp"
 #include "OrderedInsert.hpp"
 
 namespace Gdiplus {
@@ -50,12 +51,11 @@ namespace Overlay {
         InsertByOrder(Layers, layer);
     }
 
-    inline void (*Invalidate)() = nullptr;
+    /// The frame lays the overlay out again on it.
+    inline constexpr UINT WM_RELAYOUT = WM_APP + 2;
 
-    /// Any thread (the UI side posts); safe before the surface exists.
+    /// Any thread; nothing to do before the frame exists.
     inline void Changed() {
-        if (Invalidate) {
-            Invalidate();
-        }
+        Dispatcher::PostUi(WM_RELAYOUT);
     }
 }

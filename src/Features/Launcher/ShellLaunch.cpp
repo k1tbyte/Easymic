@@ -8,6 +8,7 @@
 
 #include <algorithm>
 
+#include "Windowing/Foreground.hpp"
 #include "Windowing/WindowCatalog.hpp"
 #include "definitions.h"
 
@@ -54,25 +55,6 @@ namespace {
         return shell;
     }
 
-    /// Sharing the foreground window's input queue makes the request count as coming from it. Both calls are
-    /// needed: BringWindowToTop does the activating, SetForegroundWindow alone is still refused.
-    void _raise(const HWND window) {
-        // AttachThreadInput needs a message queue on this thread
-        MSG message;
-        PeekMessageW(&message, nullptr, WM_USER, WM_USER, PM_NOREMOVE);
-
-        const DWORD front = GetWindowThreadProcessId(GetForegroundWindow(), nullptr);
-        const DWORD self = GetCurrentThreadId();
-        const bool attached = front && front != self && AttachThreadInput(self, front, TRUE);
-
-        BringWindowToTop(window);
-        SetForegroundWindow(window);
-
-        if (attached) {
-            AttachThreadInput(self, front, FALSE);
-        }
-    }
-
 } // anonymous namespace
 
 void RaiseNew(const std::vector<HWND>& before, const HWND wasInFront) {
@@ -85,7 +67,7 @@ void RaiseNew(const std::vector<HWND>& before, const HWND wasInFront) {
 
         for (const HWND window : WindowCatalog::AppWindows()) {
             if (std::ranges::find(before, window) == before.end()) {
-                _raise(window);
+                Foreground::Raise(window);
                 return;
             }
         }

@@ -4,6 +4,7 @@
 #include "Core/Hotkeys/Bindings.hpp"
 #include "Core/Hotkeys/HotkeyService.hpp"
 #include "Core/Lifecycle.hpp"
+#include "Core/Overlay.hpp"
 #include "Core/Tray.hpp"
 #include "Windowing/Foreground.hpp"
 #include "Gfx/TrayIconTheme.hpp"
@@ -40,13 +41,10 @@ bool MainWindow::Initialize() {
 
     // Bound first: everything below may post
     Dispatcher::BindUi(_hwnd);
-    _postTarget = _hwnd;
 
     if (!Foreground::Start(&Dispatcher::ToUi)) {
         LOG_ERROR("Foreground tracking unavailable; app-specific hotkeys will use global bindings");
     }
-    Overlay::Invalidate = &PostRelayout;
-    Tray::Refresh = &PostTrayRefresh;
     _feedback.Bind(_hInstance, &PostNotification);
     _trayIcon.Create(_hwnd, 1, WM_TRAYICON);
 
@@ -77,17 +75,9 @@ void MainWindow::PostNotification(std::wstring text) {
     }
 
     auto* payload = new std::wstring(std::move(text));
-    if (!PostMessageW(_postTarget, WM_SHOW_NOTIFICATION, 0, reinterpret_cast<LPARAM>(payload))) {
+    if (!Dispatcher::PostUi(WM_SHOW_NOTIFICATION, 0, reinterpret_cast<LPARAM>(payload))) {
         delete payload;
     }
-}
-
-void MainWindow::PostRelayout() {
-    PostMessageW(_postTarget, WM_OVERLAY_RELAYOUT, 0, 0);
-}
-
-void MainWindow::PostTrayRefresh() {
-    PostMessageW(_postTarget, WM_TRAY_REFRESH, 0, 0);
 }
 
 LRESULT MainWindow::HandleMessage(UINT message, WPARAM wParam, LPARAM lParam) {
@@ -133,11 +123,11 @@ LRESULT MainWindow::HandleMessage(UINT message, WPARAM wParam, LPARAM lParam) {
         case WM_SETTINGCHANGE:
             return OnThemeChange(lParam);
 
-        case WM_OVERLAY_RELAYOUT:
+        case Overlay::WM_RELAYOUT:
             _overlay.Relayout();
             return 0;
 
-        case WM_TRAY_REFRESH:
+        case Tray::WM_REFRESH:
             RefreshTray();
             return 0;
 
