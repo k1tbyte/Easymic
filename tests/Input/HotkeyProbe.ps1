@@ -125,18 +125,25 @@ if (-not $box.Focused) { $form.Close(); 'PROBE FAILED: the text box never took f
 $userLayout = [Probe]::CurrentLayout()
 
 function Run($tag) { "cmd /c echo $tag>>$log" }
-$bindings = @(
-    @{ Name = 'app'; ActionId = 'launcher.run'; Args = (Run 'app'); Trigger = @{ Keys = 'F18'; App = $fg } },
-    @{ Name = 'other'; ActionId = 'launcher.run'; Args = (Run 'other'); Trigger = @{ Keys = 'F19'; App = 'nonexistent.exe' } },
-    @{ Name = 'f13'; ActionId = 'launcher.run'; Args = (Run 'f13'); Trigger = @{ Keys = 'F13'; Block = $true } },
-    @{ Name = 'f14x1'; ActionId = 'launcher.run'; Args = (Run 'f14x1'); Trigger = @{ Keys = 'F14'; Presses = 1 } },
-    @{ Name = 'f14x2'; ActionId = 'launcher.run'; Args = (Run 'f14x2'); Trigger = @{ Keys = 'F14'; Presses = 2 } },
-    @{ Name = 'f15tap'; ActionId = 'launcher.run'; Args = (Run 'f15tap'); Trigger = @{ Keys = 'F15'; OnRelease = $true; TapOnly = $true } },
-    @{ Name = 'ctrlf17'; ActionId = 'launcher.run'; Args = (Run 'ctrlf17'); Trigger = @{ Keys = 'CTRL + F17' } },
-    @{ Name = 'undo-auto'; ActionId = 'kbd.undo_auto_convert'; Trigger = @{ Keys = 'F21' } },
-    @{ Name = 'convert'; ActionId = 'kbd.convert_word'; Trigger = @{ Keys = 'F20' } }
+$defs = @(
+    @{ Name = 'app'; Verb = 'launcher.run'; Args = (Run 'app'); Trigger = @{ Keys = 'F18'; App = $fg } },
+    @{ Name = 'other'; Verb = 'launcher.run'; Args = (Run 'other'); Trigger = @{ Keys = 'F19'; App = 'nonexistent.exe' } },
+    @{ Name = 'f13'; Verb = 'launcher.run'; Args = (Run 'f13'); Trigger = @{ Keys = 'F13'; Block = $true } },
+    @{ Name = 'f14x1'; Verb = 'launcher.run'; Args = (Run 'f14x1'); Trigger = @{ Keys = 'F14'; Presses = 1 } },
+    @{ Name = 'f14x2'; Verb = 'launcher.run'; Args = (Run 'f14x2'); Trigger = @{ Keys = 'F14'; Presses = 2 } },
+    @{ Name = 'f15tap'; Verb = 'launcher.run'; Args = (Run 'f15tap'); Trigger = @{ Keys = 'F15'; OnRelease = $true; TapOnly = $true } },
+    @{ Name = 'ctrlf17'; Verb = 'launcher.run'; Args = (Run 'ctrlf17'); Trigger = @{ Keys = 'CTRL + F17' } },
+    @{ Name = 'undo-auto'; Verb = 'kbd.undo_remember'; Trigger = @{ Keys = 'F21' } },
+    @{ Name = 'convert'; Verb = 'kbd.convert_remember'; Trigger = @{ Keys = 'F20' } }
 )
-$json = @{ Core = @{ Updates = $false }; Bindings = $bindings } | ConvertTo-Json -Depth 6
+# An action is the verb with its arguments; a binding only points at it
+$actions = foreach ($d in $defs) {
+    $a = @{ Id = $d.Name; Name = $d.Name; Verb = $d.Verb }
+    if ($d.Args) { $a.Args = $d.Args }
+    $a
+}
+$bindings = foreach ($d in $defs) { @{ Action = $d.Name; Trigger = $d.Trigger } }
+$json = @{ Core = @{ Updates = $false }; Actions = @($actions); Bindings = @($bindings) } | ConvertTo-Json -Depth 6
 $p = $null
 if (Test-Path $cfg) { Copy-Item $cfg $backup }
 try {
@@ -204,7 +211,7 @@ try {
         $hasRules = @(Get-ChildItem (Join-Path $dir 'packs') -Filter '*.rules').Count -gt 0
         $autoChecks = @()
         $autoStep = { param($name) [Probe]::Pump(500); $script:autoChecks += "$name=$($box.Text)@$([Probe]::Layout())" }
-        $autoConfig = @{ Core = @{ Updates = $false }; Keyboard = @{ AutoCorrect = 'Space'; LogDecisions = $true }; Bindings = @($bindings[-2], $bindings[-1]) }
+        $autoConfig = @{ Core = @{ Updates = $false }; Keyboard = @{ AutoCorrect = 'Space'; LogDecisions = $true }; Actions = @($actions[-2], $actions[-1]); Bindings = @($bindings[-2], $bindings[-1]) }
         [IO.File]::WriteAllText($cfg, ($autoConfig | ConvertTo-Json -Depth 6))
         $p = Start-Process $exe -PassThru
         [Probe]::Pump(2500)
@@ -276,8 +283,8 @@ try {
         if (-not $box.Focus()) { throw 'cannot refocus probe text box' }
         [Probe]::Exit($p.Id) | Out-Null
         if (-not $p.WaitForExit(8000)) { throw 'autocorrect probe did not exit' }
-        $learned = (Get-Content $cfg -Raw | ConvertFrom-Json).Keyboard.Learned
-        $learnedSaved = "always=$($learned.Always -join ',') never=$($learned.Never -join ',')"
+        $rules = @((Get-Content $cfg -Raw | ConvertFrom-Json).Keyboard.Learned.Rules)
+        $learnedSaved = "always=$(($rules | Where-Object Always | ForEach-Object Text) -join ',') never=$(($rules | Where-Object { -not $_.Always } | ForEach-Object Text) -join ',')"
 
         $autoConfig.Keyboard.Exclude = $probeExe
         [IO.File]::WriteAllText($cfg, ($autoConfig | ConvertTo-Json -Depth 6))

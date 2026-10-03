@@ -35,6 +35,15 @@ namespace {
         }
     }
 
+    /// What a row that fills the rest of its page leaves for the rows after it.
+    int HeightBelow(std::span<const SettingsRow> rows, const size_t index) {
+        int height = 0;
+        for (size_t next = index + 1; next < rows.size(); ++next) {
+            height += HeightOf(rows[next]) + Gap;
+        }
+        return height;
+    }
+
     int ContentHeight(std::span<const SettingsRow> rows) {
         int height = 0;
         for (const SettingsRow& row : rows) {
@@ -212,7 +221,7 @@ void SettingsRows::Build(HWND page, std::span<const SettingsRow> rows, AppConfig
         const int left = group ? GroupIndent : 0;
         const int right = width - left;
         const int height = row.Kind == RowKind::Custom && !row.Height
-                           ? std::max(0, static_cast<int>(size.cy) - y) : HeightOf(row);
+                           ? std::max(0, static_cast<int>(size.cy) - y - HeightBelow(rows, i)) : HeightOf(row);
         const int labelTop = row.Kind == RowKind::Radio ? y + 1 : y + (height - TextHeight) / 2;
         const bool besideNext = i + 1 < rows.size() && rows[i + 1].Beside;
         const int middle = (ControlLeft + right) / 2;

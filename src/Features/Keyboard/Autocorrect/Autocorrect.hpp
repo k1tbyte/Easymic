@@ -51,7 +51,7 @@ namespace Autocorrect {
 
     /// Off the input thread: whether the word so far switches now, unless the user refused its start.
     Convert::Verdict Early(const Runtime& runtime, const UserRules::Compiled& learned, std::span<const Convert::Key> word,
-                           int from);
+                           int from, const Convert::Verdict& decided);
 
     /// Input thread: the user overruled autocorrect on `word`, on screen on pair side `side` - a fix teaches never
     /// (a mid-word one its start), a keep always. A phrase teaches nothing: which of its words erred is unknown.

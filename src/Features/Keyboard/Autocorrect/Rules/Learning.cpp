@@ -6,6 +6,7 @@
 
 #include "Core/AppConfig.hpp"
 #include "Core/Dispatcher.hpp"
+#include "Core/Feedback.hpp"
 #include "Core/Lifecycle.hpp"
 #include "definitions.h"
 
@@ -14,6 +15,7 @@ namespace Learning {
 namespace {
 
     AppConfig* _config = nullptr;
+    Feedback* _feedback = nullptr;
     bool _suspended = false;
     std::vector<WordRule> _deferred;
 
@@ -23,9 +25,24 @@ namespace {
         _current = std::make_shared<const UserRules::Compiled>(_config->Keyboard.Learned);
     }
 
+    void _refuse(const WordRule& rule, const UserRules::Clash clash) {
+        const char* const why = clash == UserRules::Clash::Covered ? "a never rule covers it, see Rules"
+                                : rule.Always                       ? "a rule says never convert"
+                                                                    : "a rule says always convert";
+        _feedback->Post(rule.Text + ": not remembered, " + why);
+        if (_config->Keyboard.LogDecisions) {
+            Logger::Log(Logger::Level::Info, "Keyboard: not learned %s %s: %s", rule.Always ? "always" : "never",
+                        rule.Text.c_str(), why);
+        }
+    }
+
     void _file(WordRule rule) {
         if (_suspended) {
             _deferred.push_back(std::move(rule));
+            return;
+        }
+        if (const auto clash = UserRules::Conflict(_config->Keyboard.Learned, rule); clash != UserRules::Clash::None) {
+            _refuse(rule, clash);
             return;
         }
         if (!UserRules::Put(_config->Keyboard.Learned, rule)) {
@@ -40,8 +57,9 @@ namespace {
 
 } // anonymous namespace
 
-    void Register(AppConfig& config) {
+    void Register(AppConfig& config, Feedback& feedback) {
         _config = &config;
+        _feedback = &feedback;
         Lifecycle::Suspend += [] { _suspended = true; };
         Lifecycle::Restore += [] {
             _suspended = false;

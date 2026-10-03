@@ -70,8 +70,8 @@ namespace {
         const auto learned = Learning::Current();
         const std::span<const Convert::Key> keys{word.Keys.data(), word.Count};
         Result result{word.Gen, layout, Autocorrect::Decide(*runtime, *learned, keys, from)};
-        if (runtime->MidWord && !word.EarlyTried) {
-            result.Early = Autocorrect::Early(*runtime, *learned, keys, from);
+        if (!word.EarlyTried) {
+            result.Early = Autocorrect::Early(*runtime, *learned, keys, from, result.Verdict);
         }
         Input::Post([result = std::move(result)]() mutable {
             // Runs may finish out of order: an older word never replaces a newer one

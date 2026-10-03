@@ -5,6 +5,7 @@
 #include <gdiplus.h>
 
 #include "ActionList.hpp"
+#include "ActionsPage.hpp"
 #include "Windowing/Controls.hpp"
 #include "Core/Overlay.hpp"
 #include "Core/SettingsHost.hpp"
@@ -242,8 +243,8 @@ namespace {
     };
 
     constexpr SettingsRow Hotkeys[] = {
-        {.Kind = RowKind::Text, .Label = L"Double-click an action to edit it:"},
-        {.Kind = RowKind::Custom, .Height = 122,
+        {.Kind = RowKind::Text, .Label = L"Double-click a hotkey to edit it; the actions are on their own page:"},
+        {.Kind = RowKind::Custom,
          .Create = [](HWND page, const RECT& cell, int) { ActionList::Create(page, cell, *_config); }},
         {.Kind = RowKind::Slider, .Label = L"Multi-press window (ms)",
          .Field = Bind<&AppConfig::Core, &CoreSettings::MultiPressWindowMs>(), .Min = 100, .Max = 600, .Step = 10},
@@ -265,6 +266,7 @@ void SettingsPages::Register(AppConfig& config) {
     SettingsHost::AddPage({.Title = L"General", .Rows = General, .Order = SettingsHost::First});
     SettingsHost::AddPage({.Title = L"Overlay", .Rows = OverlayRows});
     SettingsHost::AddPage({.Title = L"Tray", .Rows = TrayRows});
+    ActionsPage::Register(config);
     SettingsHost::AddPage({.Title = L"Hotkeys", .Rows = Hotkeys});
     SettingsHost::AddPage({.Title = L"About", .Rows = About, .Order = SettingsHost::Last});
 }

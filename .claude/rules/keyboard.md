@@ -51,9 +51,13 @@ paths:
   only converted by hand; a conversion always goes to the pair's other layout.
 - User rules (`Keyboard.Learned.Rules`, the Rules tab): text as typed, signs kept (`,he[` = брух), whole
   word / starts with / contains, optional case; Never beats Always and both beat detection on Space.
-  Mid-word, a word that may still hit a Never waits; a Contains Never makes every word wait.
-- Learning writes the same rules: convert or undo right after an auto-fix teaches Never (an undone mid-word
-  fix: a Never start), converting a kept word teaches Always, erasing and retyping teaches too.
+  An opt-in Always + starts with applies on the prefix even in Space mode. A word that may still hit a
+  Never waits; a Contains Never makes every word wait.
+- Learning writes the same rules. Plain convert and undo (`kbd.convert_word`, `kbd.undo_auto_convert`) teach
+  nothing; `kbd.convert_remember` teaches Always (Never when it reverts a fix, even without a verdict) and
+  `kbd.undo_remember` Never (an undone mid-word fix: a Never start). Erasing and retyping teaches too.
+- A taught rule never overrides the user: the same text with the other answer, or an Always under a Never
+  that covers it, is dropped with a notification (`UserRules::Conflict`, `Learning::_file`).
 - Undo returns the fix and what was typed after it; a caret move, chord, layout switch or next fix ends
   it. Not tracked: excluded apps, fullscreen windows, an unresolved foreground app.
 

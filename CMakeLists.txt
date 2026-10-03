@@ -132,6 +132,22 @@ add_unit_test(RouterTest
     SOURCES tests/Input/RouterTest.cpp src/Core/Input/Router.cpp src/Core/Input/Hold.cpp
     INCLUDES src/Core)
 
+add_unit_test(ActionLibraryTest
+    SOURCES tests/Core/ActionLibraryTest.cpp src/Core/ActionLibrary.cpp
+    INCLUDES src src/Core src/Platform
+    LIBS winmm)
+
+add_unit_test(ActionUiTest
+    SOURCES tests/Core/ActionUiTest.cpp ${RESOURCE}
+            src/Core/ActionLibrary.cpp src/Core/Hotkeys/KeyNames.cpp
+            src/UI/Settings/SettingsWindow.cpp src/UI/Settings/SettingsRows.cpp src/UI/Settings/ActionDialog.cpp
+            src/UI/Settings/ActionEditor.cpp src/UI/Settings/ActionList.cpp src/UI/Settings/ActionsPage.cpp
+            src/Platform/Windowing/Foreground.cpp src/Platform/Windowing/WindowCatalog.cpp src/Platform/System/Version.cpp
+            src/Platform/Diagnostics/Logger.cpp
+    INCLUDES src src/Core src/Platform src/UI
+    LIBS comctl32 comdlg32 dwmapi gdiplus winmm
+    LINK_OPTIONS /MANIFEST:NO)
+
 add_unit_test(TextLayoutTest
     SOURCES tests/Platform/TextLayoutTest.cpp
     INCLUDES src

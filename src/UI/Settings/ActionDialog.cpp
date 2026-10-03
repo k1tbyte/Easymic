@@ -16,10 +16,13 @@ namespace {
     constexpr UINT WM_AUTOBIND = WM_APP + 2;
     constexpr int MaxPresses = 5;
 
+    /// One template, two halves: the action (name, argument, sound, notification) or the trigger (hotkey and how it
+    /// fires). The half not edited is null and its rows are collapsed.
     struct DialogState {
-        Binding& binding;
+        ActionEntry* action;
+        HotkeyTrigger* trigger;
         const ActionLayout& layout;
-        std::set<std::string>& recentSounds;
+        std::set<std::string>* recentSounds;
     };
 
     void _setText(HWND dialog, const int id, const std::string& text) {
@@ -63,16 +66,16 @@ namespace {
         return DefSubclassProc(button, message, wParam, lParam);
     }
 
-    void _startCapture(HWND dialog, Binding& binding) {
+    void _startCapture(HWND dialog, HotkeyTrigger& trigger) {
         SetDlgItemTextW(dialog, IDC_ACTION_HOTKEY, L"Press desired key combination or ESC to clear...");
 
-        const bool started = HotkeyCapture::Start(dialog, [dialog, &binding](const uint64_t mask) {
-            binding.Trigger.Keys = mask ? KeyNames::Format(mask) : std::string{};
-            _setHotkeyText(dialog, binding.Trigger.Keys);
+        const bool started = HotkeyCapture::Start(dialog, [dialog, &trigger](const uint64_t mask) {
+            trigger.Keys = mask ? KeyNames::Format(mask) : std::string{};
+            _setHotkeyText(dialog, trigger.Keys);
         });
 
         if (!started) {
-            _setHotkeyText(dialog, binding.Trigger.Keys);
+            _setHotkeyText(dialog, trigger.Keys);
         }
     }
 
@@ -144,39 +147,57 @@ namespace {
         EnableWindow(GetDlgItem(dialog, IDC_ACTION_NOTIFICATION_TOKENS), enabled);
     }
 
-    void _collapseUnusedRows(HWND dialog, const ActionLayout& layout) {
-        if (!layout.RunsCommand) {
+    void _collapseUnusedRows(HWND dialog, const DialogState& state) {
+        const ActionLayout& layout = state.layout;
+        const bool action = state.action != nullptr;
+        const bool trigger = state.trigger != nullptr;
+
+        if (!action) {
+            DialogControls::CollapseRow(dialog, {IDC_ACTION_NAME_LABEL, IDC_ACTION_NAME});
+        }
+
+        if (!action || !layout.RunsCommand) {
             DialogControls::CollapseRow(dialog, {IDC_ACTION_COMMAND_LABEL, IDC_ACTION_COMMAND,
                                                  IDC_ACTION_COMMAND_TOKENS});
         }
 
-        if (layout.ArgsLabel.empty()) {
+        if (!action || layout.ArgsLabel.empty()) {
             DialogControls::CollapseRow(dialog, {IDC_ACTION_ARGS_LABEL, IDC_ACTION_ARGS});
         }
 
-        if (!layout.HasSound) {
-            DialogControls::CollapseRow(dialog, {IDC_ACTION_SOUND_LABEL, IDC_ACTION_SOUND,
-                                                 IDC_ACTION_SOUND_BROWSE});
-            DialogControls::CollapseRow(dialog, {IDC_ACTION_SOUND_VOLUME_LABEL, IDC_ACTION_SOUND_VOLUME});
+        if (!trigger) {
+            DialogControls::CollapseRow(dialog, {IDC_ACTION_HOTKEY_LABEL, IDC_ACTION_HOTKEY});
+            DialogControls::CollapseRow(dialog, {IDC_ACTION_APP_LABEL, IDC_ACTION_APP});
+            DialogControls::CollapseRow(dialog, {IDC_ACTION_BLOCK});
         }
 
-        if (layout.HoldOnly) {
+        if (!trigger || layout.HoldOnly) {
             DialogControls::CollapseRow(dialog, {IDC_ACTION_PRESSES_LABEL, IDC_ACTION_PRESSES});
             DialogControls::CollapseRow(dialog, {IDC_ACTION_ON_RELEASE});
             DialogControls::CollapseRow(dialog, {IDC_ACTION_TAP_ONLY});
         }
 
+        if (!action || !layout.HasSound) {
+            DialogControls::CollapseRow(dialog, {IDC_ACTION_SOUND_LABEL, IDC_ACTION_SOUND,
+                                                 IDC_ACTION_SOUND_BROWSE});
+            DialogControls::CollapseRow(dialog, {IDC_ACTION_SOUND_VOLUME_LABEL, IDC_ACTION_SOUND_VOLUME});
+        }
+
+        if (!action) {
+            DialogControls::CollapseRow(dialog, {IDC_ACTION_NOTIFICATION_ENABLED});
+            DialogControls::CollapseRow(dialog, {IDC_ACTION_NOTIFICATION_LABEL, IDC_ACTION_NOTIFICATION,
+                                                 IDC_ACTION_NOTIFICATION_TOKENS});
+        }
+
         ShowWindow(GetDlgItem(dialog, IDC_ACTION_DELETE), layout.AllowDelete ? SW_SHOW : SW_HIDE);
     }
 
-    void _fill(HWND dialog, const DialogState& state) {
-        const Binding& binding = state.binding;
+    void _fillAction(HWND dialog, const DialogState& state) {
+        const ActionEntry& entry = *state.action;
         const ActionLayout& layout = state.layout;
-        const HotkeyTrigger& trigger = binding.Trigger;
 
-        SetWindowTextW(dialog, Str::Utf8ToWide(layout.Title).c_str());
-        _setText(dialog, IDC_ACTION_NAME, binding.Name);
-        _setText(dialog, layout.RunsCommand ? IDC_ACTION_COMMAND : IDC_ACTION_ARGS, binding.Args);
+        _setText(dialog, IDC_ACTION_NAME, entry.Name);
+        _setText(dialog, layout.RunsCommand ? IDC_ACTION_COMMAND : IDC_ACTION_ARGS, entry.Args);
 
         if (!layout.ArgsLabel.empty()) {
             _setText(dialog, IDC_ACTION_ARGS_LABEL, layout.ArgsLabel);
@@ -185,10 +206,16 @@ namespace {
                                 reinterpret_cast<LPARAM>(Str::Utf8ToWide(layout.ArgsHint).c_str()));
         }
 
-        _setText(dialog, IDC_ACTION_NOTIFICATION, binding.Notification);
-        _setChecked(dialog, IDC_ACTION_NOTIFICATION_ENABLED, binding.ShowNotification);
-        _setNotificationEnabled(dialog, binding.ShowNotification);
+        _setText(dialog, IDC_ACTION_NOTIFICATION, entry.Notification);
+        _setChecked(dialog, IDC_ACTION_NOTIFICATION_ENABLED, entry.ShowNotification);
+        _setNotificationEnabled(dialog, entry.ShowNotification);
 
+        DialogControls::PopulateSoundCombo(GetDlgItem(dialog, IDC_ACTION_SOUND), *state.recentSounds, entry.Sound);
+        DialogControls::InitTrackbar(GetDlgItem(dialog, IDC_ACTION_SOUND_VOLUME), 10, MAKELONG(0, 100),
+                                     entry.SoundVolume);
+    }
+
+    void _fillTrigger(HWND dialog, const HotkeyTrigger& trigger) {
         for (int presses = 1; presses <= MaxPresses; presses++) {
             SendDlgItemMessageW(dialog, IDC_ACTION_PRESSES, CB_ADDSTRING, 0,
                                 reinterpret_cast<LPARAM>(std::to_wstring(presses).c_str()));
@@ -204,25 +231,31 @@ namespace {
                             reinterpret_cast<LPARAM>(L"e.g. chrome.exe (empty = global)"));
 
         _setHotkeyText(dialog, trigger.Keys);
-        DialogControls::PopulateSoundCombo(GetDlgItem(dialog, IDC_ACTION_SOUND), state.recentSounds, binding.Sound);
-        DialogControls::InitTrackbar(GetDlgItem(dialog, IDC_ACTION_SOUND_VOLUME), 10, MAKELONG(0, 100),
-                                     binding.SoundVolume);
-
-        _collapseUnusedRows(dialog, layout);
         SetWindowSubclass(GetDlgItem(dialog, IDC_ACTION_HOTKEY), _hotkeyButtonProc, 0, 0);
+    }
+
+    void _fill(HWND dialog, const DialogState& state) {
+        SetWindowTextW(dialog, Str::Utf8ToWide(state.layout.Title).c_str());
+        if (state.action) {
+            _fillAction(dialog, state);
+        }
+        if (state.trigger) {
+            _fillTrigger(dialog, *state.trigger);
+        }
+
+        _collapseUnusedRows(dialog, state);
         DialogControls::CenterOnScreen(dialog);
 
         // Nothing bound yet: the user came to bind, so skip the extra click
-        if (trigger.Keys.empty()) {
+        if (state.trigger && state.trigger->Keys.empty()) {
             PostMessageW(dialog, WM_AUTOBIND, 0, 0);
         }
     }
 
     /// False when the dialog stays open because a required field is empty.
-    bool _read(HWND dialog, const DialogState& state) {
-        Binding& binding = state.binding;
+    bool _readAction(HWND dialog, const DialogState& state) {
+        ActionEntry& entry = *state.action;
         const ActionLayout& layout = state.layout;
-        HotkeyTrigger& trigger = binding.Trigger;
 
         std::string name = _text(dialog, IDC_ACTION_NAME);
         std::string args = _text(dialog, layout.RunsCommand ? IDC_ACTION_COMMAND : IDC_ACTION_ARGS);
@@ -232,31 +265,46 @@ namespace {
             return false;
         }
 
-        binding.Name = std::move(name);
-        binding.Args = std::move(args);
-        trigger.App = _text(dialog, IDC_ACTION_APP);
-        trigger.Presses = layout.HoldOnly ? uint8_t{1} : static_cast<uint8_t>(_selectedPresses(dialog));
-        trigger.OnRelease = !layout.HoldOnly && trigger.Presses == 1
-                            && DialogControls::IsChecked(dialog, IDC_ACTION_ON_RELEASE);
-        trigger.Block = DialogControls::IsChecked(dialog, IDC_ACTION_BLOCK);
-        trigger.TapOnly = trigger.OnRelease && DialogControls::IsChecked(dialog, IDC_ACTION_TAP_ONLY);
-
-        binding.Sound = layout.HasSound
-                        ? DialogControls::ResolveSound(GetDlgItem(dialog, IDC_ACTION_SOUND), state.recentSounds)
-                        : std::string{};
+        entry.Name = std::move(name);
+        entry.Args = std::move(args);
+        entry.Sound = layout.HasSound
+                      ? DialogControls::ResolveSound(GetDlgItem(dialog, IDC_ACTION_SOUND), *state.recentSounds)
+                      : std::string{};
         if (layout.HasSound) {
-            binding.SoundVolume = static_cast<uint8_t>(SendDlgItemMessageW(dialog, IDC_ACTION_SOUND_VOLUME,
-                                                                           TBM_GETPOS, 0, 0));
+            entry.SoundVolume = static_cast<uint8_t>(SendDlgItemMessageW(dialog, IDC_ACTION_SOUND_VOLUME,
+                                                                         TBM_GETPOS, 0, 0));
         }
-        binding.ShowNotification = DialogControls::IsChecked(dialog, IDC_ACTION_NOTIFICATION_ENABLED);
-        binding.Notification = _text(dialog, IDC_ACTION_NOTIFICATION);
+        entry.ShowNotification = DialogControls::IsChecked(dialog, IDC_ACTION_NOTIFICATION_ENABLED);
+        entry.Notification = _text(dialog, IDC_ACTION_NOTIFICATION);
         return true;
     }
 
+    void _readTrigger(HWND dialog, const DialogState& state) {
+        HotkeyTrigger& trigger = *state.trigger;
+
+        trigger.App = _text(dialog, IDC_ACTION_APP);
+        trigger.Presses = state.layout.HoldOnly ? uint8_t{1} : static_cast<uint8_t>(_selectedPresses(dialog));
+        trigger.OnRelease = !state.layout.HoldOnly && trigger.Presses == 1
+                            && DialogControls::IsChecked(dialog, IDC_ACTION_ON_RELEASE);
+        trigger.Block = DialogControls::IsChecked(dialog, IDC_ACTION_BLOCK);
+        trigger.TapOnly = trigger.OnRelease && DialogControls::IsChecked(dialog, IDC_ACTION_TAP_ONLY);
+    }
+
+    bool _read(HWND dialog, const DialogState& state) {
+        if (state.action && !_readAction(dialog, state)) {
+            return false;
+        }
+        if (state.trigger) {
+            _readTrigger(dialog, state);
+        }
+        return true;
+    }
     bool _onCommand(HWND dialog, const DialogState& state, const WPARAM wParam) {
         switch (LOWORD(wParam)) {
             case IDC_ACTION_HOTKEY:
-                _startCapture(dialog, state.binding);
+                if (state.trigger) {
+                    _startCapture(dialog, *state.trigger);
+                }
                 return true;
 
             // Turning it off keeps the text, so the wording survives until it is wanted again
@@ -279,7 +327,7 @@ namespace {
                 if (HIWORD(wParam) == CBN_DROPDOWN) {
                     if (HotkeyCapture::IsActive()) {
                         HotkeyCapture::Cancel();
-                        _setHotkeyText(dialog, state.binding.Trigger.Keys);
+                        _setHotkeyText(dialog, state.trigger->Keys);
                     }
                     _populateAppCombo(dialog);
                 }
@@ -296,7 +344,7 @@ namespace {
                 return true;
 
             case IDC_ACTION_SOUND_BROWSE:
-                _browseSound(dialog, state.recentSounds);
+                _browseSound(dialog, *state.recentSounds);
                 return true;
 
             case IDC_ACTION_DELETE:
@@ -323,8 +371,8 @@ namespace {
                 return TRUE;
 
             case WM_AUTOBIND:
-                if (state) {
-                    _startCapture(dialog, state->binding);
+                if (state && state->trigger) {
+                    _startCapture(dialog, *state->trigger);
                 }
                 return TRUE;
 
@@ -351,14 +399,26 @@ namespace {
     }
 }
 
-ActionDialog::Result ActionDialog::Show(HINSTANCE hInstance, HWND owner, Binding& binding,
-                                        const ActionLayout& layout, std::set<std::string>& recentSounds) {
-    DialogState state{binding, layout, recentSounds};
+namespace {
 
-    switch (DialogBoxParamW(hInstance, MAKEINTRESOURCEW(IDD_ACTION_EDIT), owner, _dialogProc,
-                            reinterpret_cast<LPARAM>(&state))) {
-        case IDOK:              return Result::Save;
-        case IDC_ACTION_DELETE: return Result::Delete;
-        default:                return Result::Cancel;
+    ActionDialog::Result _show(HINSTANCE instance, HWND owner, DialogState& state) {
+        switch (DialogBoxParamW(instance, MAKEINTRESOURCEW(IDD_ACTION_EDIT), owner, _dialogProc,
+                                reinterpret_cast<LPARAM>(&state))) {
+            case IDOK:              return ActionDialog::Result::Save;
+            case IDC_ACTION_DELETE: return ActionDialog::Result::Delete;
+            default:                return ActionDialog::Result::Cancel;
+        }
     }
+}
+
+ActionDialog::Result ActionDialog::EditAction(HINSTANCE instance, HWND owner, ActionEntry& entry,
+                                              const ActionLayout& layout, std::set<std::string>& recentSounds) {
+    DialogState state{&entry, nullptr, layout, &recentSounds};
+    return _show(instance, owner, state);
+}
+
+ActionDialog::Result ActionDialog::EditTrigger(HINSTANCE instance, HWND owner, HotkeyTrigger& trigger,
+                                               const ActionLayout& layout) {
+    DialogState state{nullptr, &trigger, layout, nullptr};
+    return _show(instance, owner, state);
 }

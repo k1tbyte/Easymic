@@ -270,7 +270,7 @@ void MainWindow::RestoreConfig() {
     HotkeyService::SetMultiPressWindow(_cfg.Core.MultiPressWindowMs);
 
 #ifndef APP_NO_GLOBAL_HOOKS
-    Bindings::Apply(_cfg.Bindings, _feedback);
+    Bindings::Apply(_cfg, _feedback);
 #endif
 
     // Before the overlay: a layer may measure what a module knows again only once it resumes

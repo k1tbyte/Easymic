@@ -21,7 +21,10 @@ namespace ActionDialog {
 
     enum class Result { Cancel, Save, Delete };
 
-    /// Edits `binding` in place; a caller that gets anything but Save discards it.
-    Result Show(HINSTANCE hInstance, HWND owner, Binding& binding, const ActionLayout& layout,
-                std::set<std::string>& recentSounds);
+    /// Edits the action in place: name, argument, sound, notification. A caller that gets anything but Save discards it.
+    Result EditAction(HINSTANCE instance, HWND owner, ActionEntry& entry, const ActionLayout& layout,
+                      std::set<std::string>& recentSounds);
+
+    /// Edits the trigger in place: hotkey, app, presses, release, block.
+    Result EditTrigger(HINSTANCE instance, HWND owner, HotkeyTrigger& trigger, const ActionLayout& layout);
 }

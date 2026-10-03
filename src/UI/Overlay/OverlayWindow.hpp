@@ -6,6 +6,7 @@
 #include "BaseWindow.hpp"
 #include "Gfx/LayeredWindow.hpp"
 #include "UIAccess/UIAccess.hpp"
+#include "Windowing/DisplayAffinity.hpp"
 
 /// The overlay's window: the frame's own, or one made inside a UIAccess process to sit above everything.
 class OverlayWindow {
@@ -107,13 +108,8 @@ public:
     void SetDisplayAffinity(DWORD affinity) const {
         DWORD current = 0;
         GetWindowDisplayAffinity(Target(), &current);
-        if (current == affinity) {
-            return;
-        }
-        if (_onShadow) {
-            UIAccess::InjectDisplayAffinity(Target(), affinity);
-        } else {
-            SetWindowDisplayAffinity(Frame(), affinity);
+        if (current != affinity) {
+            DisplayAffinity::Set(Target(), affinity);
         }
     }
 

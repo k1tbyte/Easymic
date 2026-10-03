@@ -5,7 +5,7 @@
 #include <tlhelp32.h>
 
 #include "definitions.h"
-#include "Injection.hpp"
+#include "Windowing/Injection.hpp"
 
 namespace {
 
@@ -20,16 +20,6 @@ struct ShellcodeWindowCreateParams {
     char className[64];
     char windowTitle[64];
 };
-
-struct ShellcodeAffinityParams {
-    FARPROC pfSetWindowDisplayAffinity;
-    HWND hWnd;
-    DWORD affinity;
-};
-
-/// MSVC gives no way to measure a function, so the copy takes more than either thread function needs
-constexpr SIZE_T ShellcodeSize = 2048;
-
 
 VOID WINAPI WindowCreateRemoteThreadFunc(LPVOID lpParam) {
     const ShellcodeWindowCreateParams *params = (ShellcodeWindowCreateParams *) lpParam;
@@ -65,16 +55,6 @@ VOID WINAPI WindowCreateRemoteThreadFunc(LPVOID lpParam) {
     }
 }
 
-VOID WINAPI AffinityRemoteThreadFunc(LPVOID lpParam) {
-    ShellcodeAffinityParams* params = (ShellcodeAffinityParams*)lpParam;
-
-    typedef BOOL (WINAPI *SetWindowDisplayAffinityFunc)(HWND, DWORD);
-    SetWindowDisplayAffinityFunc fnSetWindowDisplayAffinity =
-        (SetWindowDisplayAffinityFunc)params->pfSetWindowDisplayAffinity;
-
-    fnSetWindowDisplayAffinity(params->hWnd, params->affinity);
-}
-
 BOOL InjectToProcess(DWORD pid, LPCSTR title, DWORD exStyle, DWORD style) {
     HMODULE hUser32 = GetModuleHandleA("user32.dll");
 
@@ -89,7 +69,7 @@ BOOL InjectToProcess(DWORD pid, LPCSTR title, DWORD exStyle, DWORD style) {
     strcpy_s(params.className, "Static");
     strcpy_s(params.windowTitle, title);
 
-    return InjectShellcode(pid, params, (PVOID)WindowCreateRemoteThreadFunc, ShellcodeSize, false);
+    return InjectShellcode(pid, params, (PVOID)WindowCreateRemoteThreadFunc, false);
 }
 
 bool IsUiAccessProcess(HANDLE hProcess) {
@@ -188,18 +168,4 @@ HWND UIAccess::GetOrCreateWindow(const char *key, DWORD exStyle, DWORD style) {
     // The remote thread creates the window on its own time
     Sleep(100);
     return FindWindowByTitle(uiAccessPids, key);
-}
-
-bool UIAccess::InjectDisplayAffinity(HWND hWnd, DWORD affinity) {
-    DWORD pid;
-    GetWindowThreadProcessId(hWnd, &pid);
-    if (pid == 0) {
-        return false;
-    }
-    HMODULE hUser32 = GetModuleHandleA("user32.dll");
-    ShellcodeAffinityParams params = {};
-    params.pfSetWindowDisplayAffinity = GetProcAddress(hUser32, "SetWindowDisplayAffinity");
-    params.hWnd = hWnd;
-    params.affinity = affinity;
-    return InjectShellcode(pid, params, (PVOID)AffinityRemoteThreadFunc, ShellcodeSize, true);
 }

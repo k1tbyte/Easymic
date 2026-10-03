@@ -1,9 +1,9 @@
 #pragma once
 
+#include <windows.h>
 #include <mmsystem.h>
 #include <mutex>
 #include <string>
-#include <windows.h>
 
 #include "Resources/Resource.h"
 #include "Str.hpp"

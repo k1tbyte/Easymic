@@ -48,6 +48,7 @@ struct WordRule {
     WordMatch Match = WordMatch::Exact;
     bool CaseSensitive = false;
     bool Always = true;
+    bool Immediate = false;
 
     bool operator==(const WordRule&) const = default;
 };
@@ -144,14 +145,27 @@ struct HotkeyTrigger {
     bool operator==(const HotkeyTrigger&) const = default;
 };
 
-struct Binding {
+/// A verb with its arguments and feedback. Hotkeys and the actions menu point at it, so renaming it costs nothing.
+struct ActionEntry {
+    /// A config key: bindings refer to it. A ready-made entry takes its verb's id.
+    std::string Id;
     std::string Name;
-    std::string ActionId;
+    /// ActionDesc::Id
+    std::string Verb;
     std::string Args;
     std::string Sound;
     std::string Notification;
     uint8_t SoundVolume = 100;
     bool ShowNotification = false;
+    /// In the actions menu of the verb's context.
+    bool InMenu = false;
+
+    bool operator==(const ActionEntry&) const = default;
+};
+
+struct Binding {
+    /// ActionEntry::Id. One that names no entry stays in the list and never fires.
+    std::string Action;
     HotkeyTrigger Trigger;
 
     bool operator==(const Binding&) const = default;
@@ -164,6 +178,9 @@ struct AppConfig {
     OverlaySettings Overlay;
     TraySettings Tray;
     DesktopSettings Desktops;
+    std::vector<ActionEntry> Actions;
+    /// Verbs already offered as a ready-made entry: one deleted stays deleted, one registered later shows up once.
+    std::set<std::string> SeededVerbs;
     std::vector<Binding> Bindings;
     std::set<std::string> RecentSounds;
 

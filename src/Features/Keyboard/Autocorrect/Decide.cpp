@@ -29,7 +29,16 @@ namespace {
     }
 
     Convert::Verdict Early(const Runtime& runtime, const UserRules::Compiled& learned,
-                           const std::span<const Convert::Key> word, const int from) {
+                           const std::span<const Convert::Key> word, const int from, const Convert::Verdict& decided) {
+        if (decided.ByUser && decided.WrongLayout && learned.Immediate(decided.Typed)
+            && !learned.Refused(decided.Typed)) {
+            Convert::Verdict verdict = decided;
+            verdict.Early = true;
+            return verdict;
+        }
+        if (!runtime.MidWord) {
+            return {};
+        }
         Convert::Verdict verdict = Convert::Early(word, _side(runtime, from), _side(runtime, 1 - from), &runtime.Rules,
                                                   runtime.Frequency);
         verdict.WrongLayout = verdict.WrongLayout && !learned.Refused(verdict.Typed);

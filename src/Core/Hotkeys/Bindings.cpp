@@ -4,7 +4,7 @@
 
 #include <utility>
 
-#include "ActionRegistry.hpp"
+#include "ActionLibrary.hpp"
 #include "Feedback.hpp"
 #include "Windowing/Foreground.hpp"
 #include "HotkeyService.hpp"
@@ -14,8 +14,8 @@ namespace Bindings {
 
 namespace {
 
-    HotkeyService::HotkeyBinding _hotkey(const Binding& entry, const ActionDesc& desc,
-                                         const ActionContext& context, ActionFn handler) {
+    HotkeyService::HotkeyBinding _hotkey(const HotkeyTrigger& trigger, const ActionEntry& entry,
+                                         const ActionDesc& desc, const ActionContext& context, ActionFn handler) {
         const bool edits = HasFlag(desc.Flags, ActionFlags::EditsText);
         const bool announcesItself = HasFlag(desc.Flags, ActionFlags::RunsCommand);
         // An edit's handler runs on the edit lane: the wrapper only plays its sound and text once it lands
@@ -27,36 +27,37 @@ namespace {
             return {.onPress = std::move(run), .onEdit = std::move(handler), .block = true};
         }
         if (desc.MakeRelease) {
-            return {.onPress = std::move(run), .onRelease = desc.MakeRelease(context), .block = entry.Trigger.Block};
+            return {.onPress = std::move(run), .onRelease = desc.MakeRelease(context), .block = trigger.Block};
         }
-        if (entry.Trigger.OnRelease) {
-            return {.onRelease = std::move(run), .block = entry.Trigger.Block, .tapOnly = entry.Trigger.TapOnly};
+        if (trigger.OnRelease) {
+            return {.onRelease = std::move(run), .block = trigger.Block, .tapOnly = trigger.TapOnly};
         }
-        return {.onPress = std::move(run), .block = entry.Trigger.Block};
+        return {.onPress = std::move(run), .block = trigger.Block};
     }
 
 } // anonymous namespace
 
-void Apply(const std::vector<Binding>& bindings, Feedback& feedback) {
-    for (const Binding& entry : bindings) {
-        const ActionDesc* const desc = ActionRegistry::Find(entry.ActionId);
-        const uint64_t mask = KeyNames::Parse(entry.Trigger.Keys);
+void Apply(const AppConfig& config, Feedback& feedback) {
+    for (const Binding& binding : config.Bindings) {
+        const ActionEntry* const entry = ActionLibrary::Find(config, binding.Action);
+        const ActionDesc* const desc = entry ? ActionRegistry::Find(entry->Verb) : nullptr;
+        const uint64_t mask = KeyNames::Parse(binding.Trigger.Keys);
         if (!mask || !desc) {
             continue;
         }
 
-        const std::string notification = entry.ShowNotification
-            ? Feedback::Compose(entry.Notification, desc->DefaultNotification, entry.Name, KeyNames::Format(mask))
+        const std::string notification = entry->ShowNotification
+            ? Feedback::Compose(entry->Notification, desc->DefaultNotification, entry->Name, KeyNames::Format(mask))
             : std::string{};
-        const ActionContext context{entry.Args, notification, feedback};
-        ActionFn handler = desc->Make(context);
+        const ActionContext context{entry->Args, notification, feedback};
+        ActionFn handler = ActionLibrary::Handler(*desc, context, entry->Name);
         if (!handler) {
             continue;
         }
 
-        HotkeyService::RegisterHotkey(mask, entry.Trigger.Presses ? entry.Trigger.Presses : 1,
-                                      _hotkey(entry, *desc, context, std::move(handler)),
-                                      Foreground::CanonicalApp(entry.Trigger.App));
+        HotkeyService::RegisterHotkey(mask, binding.Trigger.Presses ? binding.Trigger.Presses : 1,
+                                      _hotkey(binding.Trigger, *entry, *desc, context, std::move(handler)),
+                                      Foreground::CanonicalApp(binding.Trigger.App));
     }
 
     HotkeyService::Publish();

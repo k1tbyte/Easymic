@@ -10,8 +10,8 @@ namespace {
     using Test::Check;
 
     WordRule _rule(const char* text, const WordMatch match = WordMatch::Exact, const bool always = true,
-                   const bool caseSensitive = false) {
-        return {.Text = text, .Match = match, .CaseSensitive = caseSensitive, .Always = always};
+                   const bool caseSensitive = false, const bool immediate = false) {
+        return {.Text = text, .Match = match, .CaseSensitive = caseSensitive, .Always = always, .Immediate = immediate};
     }
 
     UserRules::Compiled _compile(std::initializer_list<WordRule> rules) {
@@ -35,6 +35,14 @@ namespace {
         Check(!UserRules::Normalize(rule), "65 keys do not");
         rule = _rule("\xd0\x91\xd1\x80\xd1\x83\xd1\x85");
         Check(UserRules::Normalize(rule) && rule.Text == "\xd0\x91\xd1\x80\xd1\x83\xd1\x85", "Cyrillic keeps its case");
+        rule = _rule("ghb", WordMatch::StartsWith, true, false, true);
+        Check(UserRules::Normalize(rule) && rule.Immediate, "immediate start is valid");
+        for (const WordRule invalid : {_rule("ghb", WordMatch::Exact, true, false, true),
+                                       _rule("ghb", WordMatch::Contains, true, false, true),
+                                       _rule("ghb", WordMatch::StartsWith, false, false, true)}) {
+            rule = invalid;
+            Check(UserRules::Normalize(rule) && !rule.Immediate, "other conditions cannot switch immediately");
+        }
     }
 
     void _put() {
@@ -47,11 +55,36 @@ namespace {
               "a case-sensitive rule is another rule");
         Check(UserRules::Put(words, _rule("foo", WordMatch::StartsWith)) && words.Rules.size() == 3,
               "another condition is another rule");
+        Check(UserRules::Put(words, _rule("foo", WordMatch::StartsWith, true, false, true)) && words.Rules.size() == 3
+              && words.Rules[2].Immediate, "timing updates the existing rule");
         Check(UserRules::Put(words, _rule("bar"), 2) && words.Rules.size() == 3 && words.Rules[2].Text == "bar",
               "an edit replaces its row");
         Check(UserRules::Put(words, _rule("FOO", WordMatch::Exact, true), 2) && words.Rules.size() == 2
               && words.Rules[0].Text == "FOO" && words.Rules[0].Always, "an edit into a duplicate merges the rows");
         Check(!UserRules::Put(words, _rule(" "), 0) && words.Rules.size() == 2, "an invalid edit keeps the row");
+    }
+
+    void _conflict() {
+        using UserRules::Clash;
+        LearnedWords words;
+        for (const WordRule& rule : {_rule("ghbdtn"), _rule("Nope", WordMatch::Exact, false),
+                                     _rule("Sens", WordMatch::Exact, true, true),
+                                     _rule("nev", WordMatch::StartsWith, false)}) {
+            UserRules::Put(words, rule);
+        }
+        Check(UserRules::Conflict(words, _rule("GHBDTN", WordMatch::Exact, false)) == Clash::Opposed,
+              "the other answer for the same text is opposed, whatever the case");
+        Check(UserRules::Conflict(words, _rule("nope")) == Clash::Opposed, "always against a never word");
+        Check(UserRules::Conflict(words, _rule("ghbdtn")) == Clash::None, "the same answer is no clash");
+        Check(UserRules::Conflict(words, _rule("sens", WordMatch::Exact, false, true)) == Clash::None,
+              "another case-sensitive text is another word");
+        Check(UserRules::Conflict(words, _rule("Sens", WordMatch::Exact, false, true)) == Clash::Opposed,
+              "the same case-sensitive text is opposed");
+        Check(UserRules::Conflict(words, _rule("never")) == Clash::Covered, "a never start covers an always word");
+        Check(UserRules::Conflict(words, _rule("never", WordMatch::Exact, false)) == Clash::None,
+              "a never word under a never start is only redundant");
+        Check(UserRules::Conflict(words, _rule("other")) == Clash::None, "an unrelated word");
+        Check(UserRules::Conflict(words, _rule(" ")) == Clash::None, "an invalid rule is not a clash");
     }
 
     void _answer() {
@@ -87,13 +120,31 @@ namespace {
         const auto contains = _compile({_rule("zz", WordMatch::Contains, false)});
         Check(contains.Refused(L"a") && !contains.Refused(L""), "a never substring holds every word to its Space");
     }
+
+    void _immediate() {
+        const auto rules = _compile({_rule("ghb", WordMatch::StartsWith, true, false, true),
+                                     _rule("pre", WordMatch::StartsWith),
+                                     _rule("Xt", WordMatch::StartsWith, true, true, true),
+                                     _rule("ghbd", WordMatch::Exact, false)});
+        Check(!rules.Immediate(L"GH") && rules.Immediate(L"GHBE") && !rules.Immediate(L"xghb"),
+              "only the opted-in word start is immediate");
+        Check(!rules.Immediate(L"precise") && rules.Answer(L"precise") == true,
+              "existing starts still wait for Space");
+        Check(rules.Immediate(L"Xtend") && !rules.Immediate(L"xtend"), "immediate start respects case");
+        Check(rules.Immediate(L"ghb") && rules.Refused(L"ghb") && rules.Answer(L"ghbd") == false,
+              "a possible never word blocks an immediate start");
+        Check(!rules.Refused(L"ghbe") && rules.Immediate(L"ghbe"), "other starts can switch early");
+        Check(!rules.Immediate(L""), "empty word has no immediate rule");
+    }
 }
 
 int main() {
     _normalize();
     _put();
+    _conflict();
     _answer();
     _refused();
+    _immediate();
     if (Test::Failures) {
         return 1;
     }

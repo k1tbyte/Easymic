@@ -57,7 +57,11 @@ namespace {
 }
 
     bool Normalize(WordRule& rule) {
-        return !_token(rule).empty();
+        if (_token(rule).empty()) {
+            return false;
+        }
+        rule.Immediate = rule.Immediate && rule.Always && rule.Match == WordMatch::StartsWith;
+        return true;
     }
 
     bool Put(LearnedWords& words, WordRule rule, const size_t replacing) {
@@ -90,6 +94,21 @@ namespace {
         return true;
     }
 
+    Clash Conflict(const LearnedWords& words, WordRule rule) {
+        if (!Normalize(rule)) {
+            return Clash::None;
+        }
+        const std::wstring key = _key(rule);
+        const bool opposed = std::ranges::any_of(words.Rules, [&](const WordRule& existing) {
+            return existing.Match == rule.Match && existing.CaseSensitive == rule.CaseSensitive
+                   && existing.Always != rule.Always && _key(existing) == key;
+        });
+        if (opposed) {
+            return Clash::Opposed;
+        }
+        return rule.Always && Compiled(words).Answer(Str::Utf8ToWide(rule.Text)) == false ? Clash::Covered : Clash::None;
+    }
+
     Compiled::Compiled(const LearnedWords& words) {
         for (WordRule rule : words.Rules) {
             std::wstring text = _token(rule);
@@ -101,8 +120,11 @@ namespace {
                 _words[rule.Always][rule.CaseSensitive].push_back(std::move(text));
                 continue;
             }
-            _containsNever |= !rule.Always && rule.Match == WordMatch::Contains;
-            _patterns[rule.Always].push_back({std::move(text), rule.Match == WordMatch::Contains, rule.CaseSensitive});
+            const bool contains = rule.Match == WordMatch::Contains;
+            const bool immediate = rule.Always && !contains && rule.Immediate;
+            _containsNever |= !rule.Always && contains;
+            _hasImmediate |= immediate;
+            _patterns[rule.Always].push_back({std::move(text), contains, rule.CaseSensitive, immediate});
         }
         for (auto& byCase : _words) {
             for (auto& sorted : byCase) {
@@ -134,6 +156,16 @@ namespace {
             }
         }
         return std::nullopt;
+    }
+
+    bool Compiled::Immediate(const std::wstring_view text) const {
+        if (!_hasImmediate || text.empty()) {
+            return false;
+        }
+        Typed typed(text);
+        return std::ranges::any_of(_patterns[true], [&](const Pattern& pattern) {
+            return pattern.Immediate && typed.As(pattern.CaseSensitive).starts_with(pattern.Text);
+        });
     }
 
     bool Compiled::Refused(const std::wstring_view text) const {

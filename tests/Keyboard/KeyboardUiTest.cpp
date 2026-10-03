@@ -245,9 +245,15 @@ namespace {
             Check(!IsWindowEnabled(edit), "Edit waits for a selection");
             _withDialog(_child(page, WC_BUTTONW, L"Add..."), [](HWND dialog) {
                 Check(IsDlgButtonChecked(dialog, IDC_RULE_MATCH_EXACT) && IsDlgButtonChecked(dialog, IDC_RULE_ALWAYS)
-                       && !IsDlgButtonChecked(dialog, IDC_RULE_CASE), "a new rule starts as whole word, any case, convert");
+                       && !IsDlgButtonChecked(dialog, IDC_RULE_CASE) && !IsDlgButtonChecked(dialog, IDC_RULE_IMMEDIATE)
+                       && !IsWindowEnabled(GetDlgItem(dialog, IDC_RULE_IMMEDIATE)),
+                      "a new rule starts as whole word, any case, convert on Space");
                 SetDlgItemTextW(dialog, IDC_RULE_WORD, L"  Gh  ");
+                _pick(dialog, IDC_RULE_MATCH_STARTS);
+                Check(IsWindowEnabled(GetDlgItem(dialog, IDC_RULE_IMMEDIATE)), "start + convert enables immediate mode");
+                _pick(dialog, IDC_RULE_IMMEDIATE);
                 _pick(dialog, IDC_RULE_MATCH_CONTAINS);
+                Check(!IsWindowEnabled(GetDlgItem(dialog, IDC_RULE_IMMEDIATE)), "contains disables immediate mode");
                 _pick(dialog, IDC_RULE_CASE);
                 _pick(dialog, IDC_RULE_NEVER);
                 wchar_t note[128]{};
@@ -260,6 +266,26 @@ namespace {
             Check(cfg.Keyboard.Learned.Rules.back() == added, "Add saves the trimmed rule with its options");
             Check(ListView_GetItemCount(list) == 42 && ListView_GetNextItem(list, -1, LVNI_SELECTED) == 41,
                    "the new rule is listed and selected");
+
+            _withDialog(_child(page, WC_BUTTONW, L"Add..."), [](HWND dialog) {
+                SetDlgItemTextW(dialog, IDC_RULE_WORD, L"ghb");
+                _pick(dialog, IDC_RULE_MATCH_STARTS);
+                _pick(dialog, IDC_RULE_IMMEDIATE);
+                Check(IsDlgButtonChecked(dialog, IDC_RULE_IMMEDIATE) == BST_CHECKED,
+                      "the immediate option can be selected");
+                _capture(dialog, L"rule-immediate-dialog.png");
+                SendMessageW(dialog, WM_COMMAND, IDOK, 0);
+            });
+            Check(cfg.Keyboard.Learned.Rules.back() == WordRule{.Text = "ghb", .Match = WordMatch::StartsWith,
+                                                                  .Immediate = true}
+                  && _cell(list, 42, 3) == L"Convert now", "an immediate rule is listed and saved");
+            _select(list, 42);
+            _withDialog(edit, [](HWND dialog) {
+                Check(IsWindowEnabled(GetDlgItem(dialog, IDC_RULE_IMMEDIATE))
+                      && IsDlgButtonChecked(dialog, IDC_RULE_IMMEDIATE) == BST_CHECKED,
+                      "Edit restores the immediate option");
+                SendMessageW(dialog, WM_COMMAND, IDCANCEL, 0);
+            });
 
             _select(list, 40);
             Check(IsWindowEnabled(edit), "a selection enables Edit");
@@ -282,7 +308,7 @@ namespace {
                    && _cell(list, 0, 3) == L"Never convert", "Edit replaces the row in place");
 
             _click(_child(page, WC_BUTTONW, L"Remove"));
-            Check(ListView_GetItemCount(list) == 41 && cfg.Keyboard.Learned.Rules[0].Text == "word1", "Remove drops the row");
+            Check(ListView_GetItemCount(list) == 42 && cfg.Keyboard.Learned.Rules[0].Text == "word1", "Remove drops the row");
 
             page = _tab(settings, 0);
             Check(SendMessageW(GetDlgItem(page, _rowId(ShowLayoutRow)), BM_GETCHECK, 0, 0) == BST_CHECKED,

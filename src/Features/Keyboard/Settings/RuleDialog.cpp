@@ -11,9 +11,11 @@ namespace {
     void _updateNote(HWND dialog) {
         const bool contains = IsDlgButtonChecked(dialog, IDC_RULE_MATCH_CONTAINS) == BST_CHECKED;
         const bool never = IsDlgButtonChecked(dialog, IDC_RULE_NEVER) == BST_CHECKED;
+        EnableWindow(GetDlgItem(dialog, IDC_RULE_IMMEDIATE),
+                     IsDlgButtonChecked(dialog, IDC_RULE_MATCH_STARTS) == BST_CHECKED && !never);
         // A later key could still form the pattern, so no word may switch before its Space
         SetDlgItemTextW(dialog, IDC_RULE_NOTE, contains && never
-            ? L"While typing mode: with a Contains + Never rule every word waits for its Space." : L"");
+            ? L"Contains + Never makes every word wait for its Space." : L"");
     }
 
     void _save(HWND dialog, WordRule& result) {
@@ -22,7 +24,8 @@ namespace {
                              : IsDlgButtonChecked(dialog, IDC_RULE_MATCH_STARTS) == BST_CHECKED ? WordMatch::StartsWith
                              : WordMatch::Contains,
                       .CaseSensitive = IsDlgButtonChecked(dialog, IDC_RULE_CASE) == BST_CHECKED,
-                      .Always = IsDlgButtonChecked(dialog, IDC_RULE_ALWAYS) == BST_CHECKED};
+                      .Always = IsDlgButtonChecked(dialog, IDC_RULE_ALWAYS) == BST_CHECKED,
+                      .Immediate = IsDlgButtonChecked(dialog, IDC_RULE_IMMEDIATE) == BST_CHECKED};
         if (!UserRules::Normalize(rule)) {
             MessageBoxW(dialog, L"Enter one nonempty word or pattern, up to 64 characters, without spaces.",
                          L"Invalid rule", MB_OK | MB_ICONERROR);
@@ -46,6 +49,7 @@ namespace {
                 CheckRadioButton(dialog, IDC_RULE_MATCH_EXACT, IDC_RULE_MATCH_CONTAINS, match);
                 CheckDlgButton(dialog, IDC_RULE_CASE, rule->CaseSensitive ? BST_CHECKED : BST_UNCHECKED);
                 CheckRadioButton(dialog, IDC_RULE_ALWAYS, IDC_RULE_NEVER, rule->Always ? IDC_RULE_ALWAYS : IDC_RULE_NEVER);
+                CheckDlgButton(dialog, IDC_RULE_IMMEDIATE, rule->Immediate ? BST_CHECKED : BST_UNCHECKED);
                 _updateNote(dialog);
                 RECT owner, window;
                 GetWindowRect(GetParent(dialog), &owner);

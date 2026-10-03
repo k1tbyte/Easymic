@@ -122,14 +122,16 @@ namespace {
         return true;
     }
 
-    /// `taught`: the word the user's convert or undo overrules, the held one if null.
-    bool _convertHeld(const Input::HoldId id, const HKL requested = nullptr, const Word* taught = nullptr) {
+    /// `remember`: the user's say teaches, even a word nothing judged. `taught`: the word it overrules, the held one
+    /// if null.
+    bool _convertHeld(const Input::HoldId id, const bool remember, const HKL requested = nullptr,
+                      const Word* taught = nullptr) {
         const auto conversion = _prepare(id, requested);
         if (!conversion || !_send(id, *conversion)) {
             return false;
         }
-        if (const Word& word = taught ? *taught : _held.Word; word.Judged != Judgement::None) {
-            Autocorrect::Overruled(*_runtime, word, conversion->From);
+        if (remember) {
+            Autocorrect::Overruled(*_runtime, taught ? *taught : _held.Word, conversion->From);
         }
         if (_rejoin()) {
             _rejoined(*conversion, Judgement::None);
@@ -137,13 +139,13 @@ namespace {
         return true;
     }
 
-    void _undoHeld(const Input::HoldId id) {
+    void _undoHeld(const Input::HoldId id, const bool remember) {
         const Undo pending = _undo;
         const bool valid = pending.Original && pending.Focus == _held.Focus && !_held.TypedSince;
         _undo = {};
         if (valid) {
             const Word held = std::exchange(_held.Word, pending.Text);
-            if (_convertHeld(id, pending.Original, &pending.Fixed)) {
+            if (_convertHeld(id, remember, pending.Original, &pending.Fixed)) {
                 return;
             }
             _held.Word = held;
@@ -245,19 +247,19 @@ namespace {
         _held.Word.EarlyAt = early ? _held.Word.Count : 0;
     }
 
-    void ConvertWord(const Input::HoldId id) {
-        Input::Post([id] {
+    void ConvertWord(const Input::HoldId id, const bool remember) {
+        Input::Post([id, remember] {
             _undo = {};
-            if (id && id == _held.Id && !_convertHeld(id)) {
+            if (id && id == _held.Id && !_convertHeld(id, remember)) {
                 _unhold();
             }
         });
     }
 
-    void UndoAutoConvert(const Input::HoldId id) {
-        Input::Post([id] {
+    void UndoAutoConvert(const Input::HoldId id, const bool remember) {
+        Input::Post([id, remember] {
             if (id && id == _held.Id) {
-                _undoHeld(id);
+                _undoHeld(id, remember);
             }
         });
     }

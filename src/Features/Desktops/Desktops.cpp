@@ -62,9 +62,23 @@ namespace {
         }
     }
 
-    /// The foreground window is read at the press: by the time the lane runs, focus may have moved.
-    ActionFn _queued(std::function<void(HWND foreground)> job) {
-        return [job = std::move(job)] { _enqueue([job, foreground = GetForegroundWindow()] { job(foreground); }); };
+    /// The window is the press's: by the time the lane runs, focus may have moved.
+    TargetFn _onLane(std::function<void(HWND window)> job) {
+        return [job = std::move(job)](const ContextTarget target) {
+            _enqueue([job, window = reinterpret_cast<HWND>(target)] { job(window); });
+            return true;
+        };
+    }
+
+    /// On the lane.
+    void _remember(const HWND window) {
+        if (const int desktop = VirtualDesktops::Current(); desktop >= 0) {
+            Dispatcher::ToUi([window, desktop] {
+                if (Placer::Remember(_config->Desktops, window, desktop)) {
+                    _config->Save();
+                }
+            });
+        }
     }
 
     int _resolve(const Desktops::Target& target) {
@@ -86,16 +100,24 @@ namespace {
         return target.Index;
     }
 
-    ActionFn _bind(const ActionContext& context, void (*run)(int index, HWND foreground)) {
+    using DesktopJob = void (*)(int index, HWND window);
+
+    /// Empty when the argument names no desktop.
+    std::function<void(HWND)> _bind(const ActionContext& context, const DesktopJob run) {
         const auto target = Desktops::ParseTarget(context.Args);
         if (!target) {
             return {};
         }
-        return _queued([target = *target, run](const HWND foreground) {
+        return [target = *target, run](const HWND window) {
             if (const int index = _resolve(target); index >= 0) {
-                run(index, foreground);
+                run(index, window);
             }
-        });
+        };
+    }
+
+    TargetFn _moveTo(const ActionContext& context, const DesktopJob run) {
+        auto job = _bind(context, run);
+        return job ? _onLane(std::move(job)) : TargetFn{};
     }
 
     constexpr std::string_view TargetLabel = "Desktop";
@@ -105,19 +127,26 @@ namespace {
         {.Id = "vd.switch",
          .Title = "Switch desktop",
          .Group = "Desktops",
+         .Flags = ActionFlags::NeedsArgs,
          .ArgsLabel = TargetLabel,
          .ArgsHint = TargetHint,
-         .Make = [](const ActionContext& context) {
-             return _bind(context, [](const int index, HWND) { VirtualDesktops::Switch(index); });
+         .Make = [](const ActionContext& context) -> ActionFn {
+             auto job = _bind(context, [](const int index, HWND) { VirtualDesktops::Switch(index); });
+             if (!job) {
+                 return {};
+             }
+             return [job = std::move(job)] { _enqueue([job] { job(nullptr); }); };
          }},
 
         {.Id = "vd.move_window",
          .Title = "Move window to desktop",
          .Group = "Desktops",
+         .Flags = ActionFlags::NeedsArgs,
          .ArgsLabel = TargetLabel,
          .ArgsHint = TargetHint,
-         .Make = [](const ActionContext& context) {
-             return _bind(context, [](const int index, const HWND window) {
+         .Context = Contexts::WindowKind,
+         .MakeOn = [](const ActionContext& context) {
+             return _moveTo(context, [](const int index, const HWND window) {
                  VirtualDesktops::MoveWindow(window, index);
              });
          }},
@@ -125,10 +154,12 @@ namespace {
         {.Id = "vd.move_window_follow",
          .Title = "Move window and switch",
          .Group = "Desktops",
+         .Flags = ActionFlags::NeedsArgs,
          .ArgsLabel = TargetLabel,
          .ArgsHint = TargetHint,
-         .Make = [](const ActionContext& context) {
-             return _bind(context, [](const int index, const HWND window) {
+         .Context = Contexts::WindowKind,
+         .MakeOn = [](const ActionContext& context) {
+             return _moveTo(context, [](const int index, const HWND window) {
                  if (VirtualDesktops::MoveWindow(window, index)) {
                      VirtualDesktops::Switch(index);
                  }
@@ -138,8 +169,9 @@ namespace {
         {.Id = "vd.pin_window",
          .Title = "Show window on all desktops",
          .Group = "Desktops",
-         .Make = [](const ActionContext&) -> ActionFn {
-             return _queued([](const HWND window) { VirtualDesktops::TogglePinned(window); });
+         .Context = Contexts::WindowKind,
+         .MakeOn = [](const ActionContext&) {
+             return _onLane([](const HWND window) { VirtualDesktops::TogglePinned(window); });
          }},
 
         {.Id = "vd.apply",
@@ -153,19 +185,9 @@ namespace {
          .Title = "Remember window place",
          .Group = "Desktops",
          .DefaultNotification = ActionRegistry::DefaultNotification,
-         .Make = [](const ActionContext&) -> ActionFn {
-             return _queued([](const HWND window) {
-                 if (const int desktop = VirtualDesktops::Current(); desktop >= 0) {
-                     Dispatcher::ToUi([window, desktop] {
-                         if (Placer::Remember(_config->Desktops, window, desktop)) {
-                             _config->Save();
-                         }
-                     });
-                 }
-             });
-         }},
+         .Context = Contexts::WindowKind,
+         .MakeOn = [](const ActionContext&) { return _onLane(_remember); }},
     };
-
 } // anonymous namespace
 
 namespace Desktops {

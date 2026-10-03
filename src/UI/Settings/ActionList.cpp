@@ -1,10 +1,13 @@
 #include "ActionList.hpp"
 
+#include <algorithm>
 #include <commctrl.h>
 #include <string>
+#include <vector>
 
 #include "ActionDialog.hpp"
-#include "Core/ActionRegistry.hpp"
+#include "ActionEditor.hpp"
+#include "Core/ActionLibrary.hpp"
 #include "Core/Hotkeys/KeyNames.hpp"
 #include "Platform/Windowing/Controls.hpp"
 #include "Platform/Windowing/Foreground.hpp"
@@ -12,6 +15,9 @@
 #include "Str.hpp"
 
 namespace {
+
+    /// Verb ids start here in the add menu; entries use their index + 1.
+    constexpr UINT FirstVerbItem = 1000;
 
     /// A tint of the list's own background, not a fixed colour: pulling red and blue down leaves a green cast on any base.
     COLORREF _commandRowColor() {
@@ -64,10 +70,12 @@ namespace {
         SendMessageW(list, LVM_DELETEALLITEMS, 0, 0);
 
         for (const Binding& binding : cfg.Bindings) {
-            _addRow(list, binding.Name, _describe(binding.Trigger), binding.Args,
-                    _runsCommand(ActionRegistry::Find(binding.ActionId)));
+            const ActionEntry* const entry = ActionLibrary::Find(cfg, binding.Action);
+            // An action that is gone stays visible by its id: the row can be fixed or deleted, not silently lost
+            _addRow(list, entry ? entry->Name : "? " + binding.Action, _describe(binding.Trigger),
+                    entry ? entry->Args : "", entry && _runsCommand(ActionRegistry::Find(entry->Verb)));
         }
-        _addRow(list, "+ Add action...", "", "", false);
+        _addRow(list, "+ Add hotkey...", "", "", false);
 
         Controls::FitColumns(list, {32, 38});
     }
@@ -87,34 +95,24 @@ namespace {
         }
     }
 
-    /// An index past the end is a new binding; the seed says which action it runs.
+    /// An index past the end is a new binding that points at `seed.Action`.
     void _edit(HWND owner, AppConfig& cfg, const int index, const Binding& seed) {
         const bool isExisting = index < static_cast<int>(cfg.Bindings.size());
         Binding binding = isExisting ? cfg.Bindings[index] : seed;
-        const ActionDesc* const desc = ActionRegistry::Find(binding.ActionId);
-        const bool runsCommand = _runsCommand(desc);
+        const ActionEntry* const entry = ActionLibrary::Find(cfg, binding.Action);
+        const ActionDesc* const desc = entry ? ActionRegistry::Find(entry->Verb) : nullptr;
 
         const ActionLayout layout{
-            .Title = binding.Name.empty() ? "New action" : binding.Name,
-            // An id no module registered still shows its argument: it cannot fire, and a labelled row the user can fix beats a hidden one
-            .ArgsLabel = desc ? (runsCommand ? "" : std::string{desc->ArgsLabel})
-                              : (binding.Args.empty() ? "" : "Argument"),
-            .ArgsHint = desc ? std::string{desc->ArgsHint} : "",
-            .RunsCommand = runsCommand,
-            .HasSound = !desc || !HasFlag(desc->Flags, ActionFlags::NoSound),
+            .Title = entry ? entry->Name : "Hotkey",
             .HoldOnly = desc && desc->MakeRelease != nullptr,
             .AllowDelete = isExisting,
         };
 
-        if (binding.Notification.empty()) {
-            binding.Notification = desc ? std::string{desc->DefaultNotification}
-                                        : std::string{ActionRegistry::DefaultNotification};
-        }
         if (!KeyNames::Parse(binding.Trigger.Keys)) {
             binding.Trigger.Keys.clear();
         }
 
-        switch (ActionDialog::Show(GetModuleHandleW(nullptr), owner, binding, layout, cfg.RecentSounds)) {
+        switch (ActionDialog::EditTrigger(GetModuleHandleW(nullptr), owner, binding.Trigger, layout)) {
             case ActionDialog::Result::Cancel:
                 return;
             case ActionDialog::Result::Delete:
@@ -134,33 +132,57 @@ namespace {
         }
     }
 
-    void _add(HWND owner, AppConfig& cfg) {
-        HMENU menu = CreatePopupMenu();
+    /// Context order, the global ones first.
+    int _contextRank(const ActionEntry& entry) {
+        const ActionDesc* const desc = ActionRegistry::Find(entry.Verb);
+        const auto kind = desc ? std::ranges::find(Contexts::Kinds, desc->Context, &ContextKind::Id) : Contexts::Kinds.end();
+        return desc && desc->Context.empty() ? 0 : static_cast<int>(kind - Contexts::Kinds.begin()) + 1;
+    }
 
-        const int count = static_cast<int>(ActionRegistry::All.size());
-        std::string_view group;
-        for (int i = 0; i < count; i++) {
-            const ActionDesc& desc = ActionRegistry::All[i];
-            // Registration order is the module order in main: a group's actions are contiguous
-            if (i && desc.Group != group) {
+    /// The library's actions by context, then "New action" with every verb.
+    void _add(HWND owner, AppConfig& cfg) {
+        std::vector<const ActionEntry*> entries;
+        for (const ActionEntry& entry : cfg.Actions) {
+            if (ActionRegistry::Find(entry.Verb)) {
+                entries.push_back(&entry);
+            }
+        }
+        std::ranges::stable_sort(entries, {}, [](const ActionEntry* entry) { return _contextRank(*entry); });
+
+        HMENU menu = CreatePopupMenu();
+        for (size_t i = 0; i < entries.size(); i++) {
+            if (i && _contextRank(*entries[i]) != _contextRank(*entries[i - 1])) {
                 AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
             }
-            group = desc.Group;
-            AppendMenuW(menu, MF_STRING, i + 1, Str::Utf8ToWide(std::string{desc.Title}).c_str());
+            AppendMenuW(menu, MF_STRING, i + 1, Str::Utf8ToWide(entries[i]->Name).c_str());
         }
+
+        HMENU verbs = CreatePopupMenu();
+        for (size_t i = 0; i < ActionRegistry::All.size(); i++) {
+            if (ActionEditor::Creatable(cfg, ActionRegistry::All[i])) {
+                AppendMenuW(verbs, MF_STRING, FirstVerbItem + i,
+                            Str::Utf8ToWide(std::string{ActionRegistry::All[i].Title}).c_str());
+            }
+        }
+        if (!entries.empty()) {
+            AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+        }
+        AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(verbs), L"New action");
 
         POINT cursor;
         GetCursorPos(&cursor);
-        const int chosen = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_NONOTIFY, cursor.x, cursor.y, 0, owner, nullptr);
+        const UINT chosen = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_NONOTIFY, cursor.x, cursor.y, 0, owner, nullptr);
         DestroyMenu(menu);
 
-        if (!chosen) {
-            return;
+        std::string action;
+        if (chosen >= FirstVerbItem) {
+            action = ActionEditor::Create(owner, cfg, ActionRegistry::All[chosen - FirstVerbItem]);
+        } else if (chosen) {
+            action = entries[chosen - 1]->Id;
         }
-
-        const ActionDesc& desc = ActionRegistry::All[chosen - 1];
-        _edit(owner, cfg, static_cast<int>(cfg.Bindings.size()),
-              {.Name = std::string{desc.Title}, .ActionId = std::string{desc.Id}, .Sound = std::string{desc.DefaultSound}});
+        if (!action.empty()) {
+            _edit(owner, cfg, static_cast<int>(cfg.Bindings.size()), {.Action = std::move(action)});
+        }
     }
 
     /// The list notifies its parent, which is the grid's page: so the page is subclassed while it lives.
@@ -205,7 +227,7 @@ void ActionList::Create(HWND page, const RECT& cell, AppConfig& cfg) {
                                        cell, IDC_HOTKEYS_LIST, WS_EX_CLIENTEDGE);
     SendMessageW(list, LVM_SETEXTENDEDLISTVIEWSTYLE, 0, LVS_EX_FULLROWSELECT | LVS_EX_GRIDLINES | LVS_EX_LABELTIP);
 
-    const wchar_t* titles[] = {L"Action", L"Hotkey", L"Command"};
+    const wchar_t* titles[] = {L"Action", L"Hotkey", L"Arguments"};
     LVCOLUMNW column{.mask = LVCF_TEXT | LVCF_SUBITEM};
     for (int i = 0; i < static_cast<int>(std::size(titles)); i++) {
         column.iSubItem = i;

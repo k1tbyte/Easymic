@@ -7,10 +7,15 @@
 #include <string_view>
 #include <vector>
 
+#include "Contexts.hpp"
+
 class Feedback;
 
 /// Runs on the Dispatcher worker, never in a hook.
 using ActionFn = std::function<void()>;
+
+/// An action on what its context resolved; false: it failed, and the user is told.
+using TargetFn = std::function<bool(ContextTarget)>;
 
 enum class ActionFlags : uint32_t {
     None = 0,
@@ -18,6 +23,8 @@ enum class ActionFlags : uint32_t {
     RunsCommand = 1u << 1,
     /// Press only; the handler runs on the edit lane under a hold (Input::Edit), not on the action worker.
     EditsText = 1u << 2,
+    /// Does nothing without an argument, so the library does not offer a ready-made entry of it.
+    NeedsArgs = 1u << 3,
 };
 
 constexpr ActionFlags operator|(const ActionFlags a, const ActionFlags b) {
@@ -47,6 +54,17 @@ struct ActionDesc {
     /// An empty result declines the binding: it is not registered at all.
     ActionFn (*Make)(const ActionContext&) = nullptr;
     ActionFn (*MakeRelease)(const ActionContext&) = nullptr;
+    /// A context id: the action works on what that kind resolved, and MakeOn replaces Make. Empty: no context.
+    std::string_view Context;
+    TargetFn (*MakeOn)(const ActionContext&) = nullptr;
+    /// Any thread, cheap: the menu's text where it depends on the target's state, while the name is the verb's own.
+    std::wstring (*Label)(ContextTarget) = nullptr;
+    /// A slider for an entry without arguments: Get reads the position when the popup opens, Set (action worker)
+    /// follows every move.
+    int Min = 0;
+    int Max = 0;
+    int (*Get)(ContextTarget) = nullptr;
+    bool (*Set)(ContextTarget, int) = nullptr;
 };
 
 namespace ActionRegistry {

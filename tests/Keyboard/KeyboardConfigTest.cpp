@@ -24,7 +24,8 @@ int main() {
     cfg.Keyboard.PackA = "en.pack";
     cfg.Keyboard.PackB = "ru.pack";
     cfg.Keyboard.Learned.Rules = {{.Text = ",he["}, {.Text = "ofc", .Always = false},
-                                  {.Text = "Gh", .Match = WordMatch::Contains, .CaseSensitive = true, .Always = false}};
+                                  {.Text = "Gh", .Match = WordMatch::Contains, .CaseSensitive = true, .Always = false},
+                                  {.Text = "ghb", .Match = WordMatch::StartsWith, .Immediate = true}};
     cfg.Keyboard.FixSound = "Tick";
     cfg.Keyboard.FixSoundVolume = 30;
     cfg.Keyboard.FixNotification = true;
@@ -34,7 +35,7 @@ int main() {
     std::string json;
     const bool written = !glz::write_json(cfg, json);
     Check(written && json.contains(R"("AutoCorrect":"MidWord")") && json.contains(R"("Match":"Contains")")
-              && !json.contains(R"("Always":[)"),
+              && json.contains(R"("Immediate":true)") && !json.contains(R"("Always":[)"),
           "keyboard serialization");
 
     AppConfig loaded;
@@ -45,6 +46,9 @@ int main() {
               && old.Keyboard.AutoCorrect == AutoCorrectMode::Off && old.Keyboard.PackA.empty()
               && old.Keyboard.PackB.empty() && old.Keyboard.Learned == LearnedWords{},
           "keyboard missing-fields fallback");
+    Check(!glz::read_json(old, std::string{R"({"Keyboard":{"Learned":{"Rules":[{"Text":"ghb","Match":"StartsWith"}]}}})"})
+              && old.Keyboard.Learned.Rules.size() == 1 && !old.Keyboard.Learned.Rules[0].Immediate,
+          "old rules still wait for Space");
 
     if (Test::Failures) {
         return 1;

@@ -29,6 +29,23 @@ paths:
   height 0 fills the rest of its page. Hooks edit fields, never controls: `Changed` on a click,
   `Commit` on OK only, Cancel restores the config snapshot. A control is written only where it differs
   from its field, so `Get(Set(x)) == x` must hold for every value.
+- Action library ([design](../../docs/ActionLibrary.md)): a verb (`ActionDesc`) is code, an action
+  (`AppConfig::Actions`, `ActionEntry`) is a verb with its arguments, sound and notification, and a hotkey
+  `Binding` or the actions menu only points at an action by id. A verb with a `Context` (`Contexts::Kinds`;
+  `window` is the focused window from `Foreground`) has `MakeOn` and works on what the kind resolved; without
+  one it has `Make`. `ActionLibrary::Handler` is the one place a verb becomes a runnable: a hotkey resolves the
+  target on the worker at the press, a menu pick passes the one the menu took (resolving again would find our
+  own window). `ctx.menu` builds the items on the worker (`ActionLibrary::Menu`: the entries with `InMenu`,
+  contexts in registration order, then the library's), `UI/ContextMenu` shows them on the UI thread, and the
+  pick runs on the worker (a slider verb with empty args opens `SliderPopup`, whose moves reach Set
+  latest-wins). `Seed` offers a ready-made action once per verb (`SeededVerbs`); a verb with `NeedsArgs` is
+  not offered. The Actions page edits the library (a tab per context), the Hotkeys page the bindings.
+- Window styles of another process (`WindowTools/WindowStyle`): setters send style messages to the window's
+  thread, so they run on the worker only. A layered window is made only for opacity or click-through and
+  dropped again once neither is set. Hiding from Alt+Tab (tool-window style) also drops the window from
+  `WindowCatalog::IsAppWindow`, so Desktops stops placing it.
+- Another process's window is changed by injected code (`Platform/Windowing/Injection.hpp`): refused for a
+  target of another architecture and in Debug builds, where a copied function is a jump thunk. Never from a hook.
 - An overlay layer asks for ticks only while it has something to watch: idle means no timer.
 - Tray: providers, and the user picks who paints the icon.
 

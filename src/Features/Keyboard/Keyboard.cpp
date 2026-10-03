@@ -10,7 +10,7 @@
 #include "Autocorrect/Autocorrect.hpp"
 #include "Features/Keyboard/Autocorrect/Rules/Learning.hpp"
 #include "Features/Keyboard/Autocorrect/Tracker/WordTracker.hpp"
-#include "Core/ActionRegistry.hpp"
+#include "Core/ActionLibrary.hpp"
 #include "Core/Hotkeys/KeyNames.hpp"
 #include "Core/Input/Input.hpp"
 #include "Core/Lifecycle.hpp"
@@ -22,6 +22,7 @@
 namespace {
 
     constexpr std::string_view ConvertWordId = "kbd.convert_word";
+    constexpr std::string_view ConvertRememberId = "kbd.convert_remember";
 
     struct ResolveKey {
         KeyboardSettings Settings;
@@ -36,7 +37,9 @@ namespace {
 
     bool _convertHotkeyBound() {
         return std::ranges::any_of(_config->Bindings, [](const Binding& binding) {
-            return binding.ActionId == ConvertWordId && KeyNames::Parse(binding.Trigger.Keys) != 0;
+            const ActionEntry* const entry = ActionLibrary::Find(*_config, binding.Action);
+            return entry && (entry->Verb == ConvertWordId || entry->Verb == ConvertRememberId)
+                   && KeyNames::Parse(binding.Trigger.Keys) != 0;
         });
     }
 
@@ -101,14 +104,28 @@ namespace {
          .Group = "Keyboard",
          .Flags = ActionFlags::EditsText,
          .Make = [](const ActionContext&) -> ActionFn {
-             return [] { WordTracker::ConvertWord(Input::CurrentHold()); };
+             return [] { WordTracker::ConvertWord(Input::CurrentHold(), false); };
+         }},
+        {.Id = ConvertRememberId,
+         .Title = "Convert the last word and remember",
+         .Group = "Keyboard",
+         .Flags = ActionFlags::EditsText,
+         .Make = [](const ActionContext&) -> ActionFn {
+             return [] { WordTracker::ConvertWord(Input::CurrentHold(), true); };
          }},
         {.Id = "kbd.undo_auto_convert",
          .Title = "Undo auto-convert",
          .Group = "Keyboard",
          .Flags = ActionFlags::EditsText,
          .Make = [](const ActionContext&) -> ActionFn {
-             return [] { WordTracker::UndoAutoConvert(Input::CurrentHold()); };
+             return [] { WordTracker::UndoAutoConvert(Input::CurrentHold(), false); };
+         }},
+        {.Id = "kbd.undo_remember",
+         .Title = "Undo auto-convert and remember",
+         .Group = "Keyboard",
+         .Flags = ActionFlags::EditsText,
+         .Make = [](const ActionContext&) -> ActionFn {
+             return [] { WordTracker::UndoAutoConvert(Input::CurrentHold(), true); };
          }},
     };
 
@@ -123,7 +140,7 @@ namespace Keyboard {
         KeyboardPage::Register(host.Config);
 
         LayoutLayer::Register(host.Config.Keyboard);
-        Learning::Register(host.Config);
+        Learning::Register(host.Config, host.Fb);
         Autocorrect::Register(host.Config.Keyboard, host.Fb);
         _config = &host.Config;
         WordTracker::Register();

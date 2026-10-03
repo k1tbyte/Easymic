@@ -18,15 +18,17 @@ violation (`scripts/check-architecture.ps1`).
 
 ## Layout
 
-- `src/Core/` - the kernel, knows no feature: `ActionRegistry`, `Dispatcher` (action worker, `ToUi`),
-  `Feedback`, `SettingsHost`, `Overlay`, `Tray`, `Lifecycle`, `AppConfig`, `Input/`, `Hotkeys/`.
+- `src/Core/` - the kernel, knows no feature: `ActionRegistry` (verbs), `ActionLibrary` (the user's actions),
+  `Contexts`, `Dispatcher` (action worker, `ToUi`), `Feedback`, `SettingsHost`, `Overlay`, `Tray`, `Lifecycle`,
+  `AppConfig`, `Input/`, `Hotkeys/`.
 - `src/Platform/` - thin Win32 wrappers used by more than one owner (a single owner keeps its own):
   `Diagnostics/`, `Gfx/`, `Windowing/`, `System/`, and the flat `Event`, `File`, `Str`.
   Includes none of `Core/`, `Features/`, `UI/`.
-- `src/Features/<Slice>/` - `Microphone`, `Keyboard`, `Launcher`, `Desktops`. Includes only `Core/`
-  and `Platform/`; what two slices share goes to `Core/`.
+- `src/Features/<Slice>/` - `Microphone`, `Keyboard`, `Launcher`, `Desktops`, `WindowTools`. Includes only
+  `Core/` and `Platform/`; what two slices share goes to `Core/`.
 - `src/UI/` - `MainWindow` (frame: overlay window, tray, settings session), settings (row tables ->
-  controls; the frame's pages in `SettingsPages`), the overlay surface and `UIAccess/`, `UpdateManager`.
+  controls; the frame's pages in `SettingsPages`, the Actions and Hotkeys pages), the overlay surface and
+  `UIAccess/`, `ContextMenu/` (the actions menu), `UpdateManager`.
 - A new feature: one folder plus one line in `Modules[]` in `src/main.cpp`; `Register(Host&)` adds
   its `ActionDesc`s, settings page, overlay layer, tray provider.
 - `tests/<Area>/`, `tools/<Area>/` - tests and dev tools, grouped like the slices (`Input`, `Keyboard`,
@@ -35,7 +37,7 @@ violation (`scripts/check-architecture.ps1`).
 ## Rules
 
 - Hook procs and a stage's `OnKey` stay O(1); actions never run inside a hook.
-- Config keys are permanent: renaming an `ActionDesc::Id` or a field is a migration.
+- Config keys are permanent: renaming an `ActionDesc::Id` (a verb, stored in `ActionEntry::Verb`) or a field is a migration.
 - Inside `Core/` include `"Hotkeys/X.hpp"`; elsewhere spell `"Core/Hotkeys/X.hpp"`.
 - Punto Switcher data is proprietary: never commit it or `.rules` built from it.
 - Live probes (`tests/*/*Probe.ps1`) type into the foreground: idle desktop, no other EasyLauncher running.

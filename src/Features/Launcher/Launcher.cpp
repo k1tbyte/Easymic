@@ -43,7 +43,7 @@ namespace {
         {.Id = "launcher.run",
          .Title = "Command",
          .Group = "Launcher",
-         .Flags = ActionFlags::RunsCommand,
+         .Flags = ActionFlags::RunsCommand | ActionFlags::NeedsArgs,
          .DefaultNotification = ActionRegistry::DefaultNotification,
          .Make = MakeRun},
     };

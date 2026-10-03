@@ -3,6 +3,8 @@
 #include "Diagnostics/CrashHandler.hpp"
 #include "MainWindow.hpp"
 #include "Settings/SettingsPages.hpp"
+#include "Core/ActionLibrary.hpp"
+#include "Core/Contexts.hpp"
 #include "Core/Dispatcher.hpp"
 #include "Core/Feedback.hpp"
 #include "Core/Host.hpp"
@@ -14,6 +16,8 @@
 #include "Features/Keyboard/Keyboard.hpp"
 #include "Features/Launcher/Launcher.hpp"
 #include "Features/Microphone/Microphone.hpp"
+#include "Features/WindowTools/WindowTools.hpp"
+#include "ContextMenu/ContextMenu.hpp"
 #include "UpdateManager.hpp"
 #include "System/UACService.hpp"
 
@@ -21,9 +25,10 @@
 #include <gdiplus.h>
 #include <memory>
 
-/// The order is the "Add action" menu's.
+/// The order is the "New action" menu's and the library's.
 constexpr void (*Modules[])(Host&) = {
-    &Mic::Register, &Keyboard::Register, &Launcher::Register, &Desktops::Register,
+    &Mic::Register, &Keyboard::Register, &Launcher::Register, &WindowTools::Register, &Desktops::Register,
+    &ContextMenu::Register,
 };
 
 namespace {
@@ -76,9 +81,11 @@ namespace {
 
         HotkeyCapture::Register();
         HotkeyService::Register();
+        Contexts::Register();
         for (const auto& registerModule : Modules) {
             registerModule(host);
         }
+        ActionLibrary::Seed(config);
     }
 
     /// ~thread() on a joinable thread terminates, so every exit path stops both.

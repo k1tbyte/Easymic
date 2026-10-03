@@ -41,7 +41,8 @@ namespace {
             ListView_SetItemText(list, i, 1, const_cast<wchar_t*>(rule.Match == WordMatch::Exact ? L"Whole word"
                                  : rule.Match == WordMatch::StartsWith ? L"Starts with" : L"Contains"));
             ListView_SetItemText(list, i, 2, const_cast<wchar_t*>(rule.CaseSensitive ? L"Match" : L"Ignore"));
-            ListView_SetItemText(list, i, 3, const_cast<wchar_t*>(rule.Always ? L"Convert" : L"Never convert"));
+            ListView_SetItemText(list, i, 3, const_cast<wchar_t*>(!rule.Always ? L"Never convert"
+                                 : rule.Immediate && rule.Match == WordMatch::StartsWith ? L"Convert now" : L"Convert"));
         }
         Controls::FitColumns(list, {40, 25, 15});
         if (select >= 0) {

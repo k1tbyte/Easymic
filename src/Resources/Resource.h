@@ -69,6 +69,7 @@
 #define IDC_ACTION_ARGS                              474
 #define IDC_ACTION_APP_LABEL                         475
 #define IDC_ACTION_APP                               476
+#define IDC_ACTION_HOTKEY_LABEL                      477
 
 #define IDD_UPDATE_DIALOG                            601
 #define IDC_UPDATE_TITLE                             602
@@ -87,4 +88,5 @@
 #define IDC_RULE_ALWAYS                              707
 #define IDC_RULE_NEVER                               708
 #define IDC_RULE_NOTE                                709
+#define IDC_RULE_IMMEDIATE                           710
 
