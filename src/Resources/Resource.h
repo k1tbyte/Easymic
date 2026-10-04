@@ -99,3 +99,9 @@
 #define IDC_RULE_NOTE                                709
 #define IDC_RULE_IMMEDIATE                           710
 
+#define IDD_REMAP_EDIT                               801
+#define IDC_REMAP_FROM                               802
+#define IDC_REMAP_TO                                 803
+#define IDC_REMAP_APP                                804
+#define IDC_REMAP_NOTE                               805
+

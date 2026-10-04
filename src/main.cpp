@@ -16,6 +16,7 @@
 #include "Features/Keyboard/Keyboard.hpp"
 #include "Features/Launcher/Launcher.hpp"
 #include "Features/Microphone/Microphone.hpp"
+#include "Features/Remap/Remap.hpp"
 #include "Features/WindowTools/WindowTools.hpp"
 #include "ContextMenu/ContextMenu.hpp"
 #include "UpdateManager.hpp"
@@ -27,7 +28,7 @@
 
 /// The order is the "New action" menu's and the library's.
 constexpr void (*Modules[])(Host&) = {
-    &Mic::Register, &Keyboard::Register, &Launcher::Register, &WindowTools::Register, &Desktops::Register,
+    &Mic::Register, &Keyboard::Register, &Remap::Register, &Launcher::Register, &WindowTools::Register, &Desktops::Register,
     &ContextMenu::Register,
 };
 

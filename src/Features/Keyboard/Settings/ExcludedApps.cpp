@@ -9,7 +9,6 @@
 #include "Platform/Windowing/Controls.hpp"
 #include "Platform/Windowing/Foreground.hpp"
 #include "Platform/Str.hpp"
-#include "Platform/Windowing/WindowCatalog.hpp"
 
 namespace {
 
@@ -33,15 +32,6 @@ namespace {
         }
         Controls::FitColumns(list, {});
         _syncButtons(panel);
-    }
-
-    void _fillCombo(const HWND combo) {
-        const std::wstring text = Controls::Text(combo);
-        SendMessageW(combo, CB_RESETCONTENT, 0, 0);
-        for (const auto& name : WindowCatalog::AppNames()) {
-            SendMessageW(combo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(name.c_str()));
-        }
-        SetWindowTextW(combo, text.c_str());
     }
 
     void _add(HWND panel) {
@@ -73,7 +63,7 @@ namespace {
         switch (message) {
             case WM_COMMAND:
                 if (LOWORD(wParam) == IdCombo && HIWORD(wParam) == CBN_DROPDOWN) {
-                    _fillCombo(GetDlgItem(panel, IdCombo));
+                    Controls::FillAppCombo(GetDlgItem(panel, IdCombo));
                 } else if (HIWORD(wParam) == BN_CLICKED && LOWORD(wParam) == IdAdd) {
                     _add(panel);
                 } else if (HIWORD(wParam) == BN_CLICKED && LOWORD(wParam) == IdRemove) {

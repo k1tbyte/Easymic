@@ -70,12 +70,16 @@ struct SettingsPage {
     std::span<const SettingsRow> Rows;
     int Order = 100;
     std::span<const SettingsTab> Tabs;
+    /// Shown under the page of that title; at the root while there is none.
+    const wchar_t* Parent = nullptr;
 };
 
 namespace SettingsHost {
 
     inline constexpr int First = 0;
     inline constexpr int Last = 1000;
+    /// The frame's page of hotkey bindings.
+    inline constexpr const wchar_t* HotkeysPage = L"Hotkeys";
 
     inline std::vector<SettingsPage> Pages;
 

@@ -4,6 +4,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <optional>
 
 namespace HotkeyCapture {
 
@@ -11,8 +12,16 @@ namespace HotkeyCapture {
     inline constexpr UINT WM_CAPTURE_PREVIEW = WM_APP + 100;
     inline constexpr UINT WM_CAPTURE_DONE = WM_APP + 101;
 
-    /// The final combination; 0 when cleared with ESC.
-    using DoneCallback = std::function<void(uint64_t mask)>;
+    struct Options {
+        /// Off: ESC alone is bound like any other key.
+        bool EscapeClears = true;
+        /// On: a plain left or right click is captured and eaten, not passed to the dialog.
+        bool PlainClicks = false;
+    };
+
+    /// The final combination; 0 when cleared with ESC, none when a plain click ended the capture (it went on to
+    /// whatever was clicked).
+    using DoneCallback = std::function<void(std::optional<uint64_t> mask)>;
 
     /// Before Input::Start.
     void Register();
@@ -21,7 +30,7 @@ namespace HotkeyCapture {
     /// What has been typed so far, for the window handling WM_CAPTURE_PREVIEW.
     uint64_t CapturedMask();
 
-    bool Start(HWND target, DoneCallback done);
+    bool Start(HWND target, DoneCallback done, Options options = {});
     /// WM_CAPTURE_DONE handler: the only place a running capture may be torn down.
     void Finish();
     /// A capture still running when its window goes away.

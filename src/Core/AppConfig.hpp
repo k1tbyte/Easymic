@@ -132,6 +132,21 @@ struct DesktopSettings {
     bool operator==(const DesktopSettings&) const = default;
 };
 
+/// One key sent as another, in every app or only in App. KeyNames spellings of a single key each.
+struct KeyRemap {
+    std::string From;
+    std::string To;
+    std::string App;
+
+    bool operator==(const KeyRemap&) const = default;
+};
+
+struct RemapSettings {
+    std::vector<KeyRemap> Rules;
+
+    bool operator==(const RemapSettings&) const = default;
+};
+
 struct HotkeyTrigger {
     /// "CTRL + SHIFT + M". A name that does not parse leaves the binding unbound but visible, not dropped.
     std::string Keys;
@@ -178,6 +193,7 @@ struct AppConfig {
     OverlaySettings Overlay;
     TraySettings Tray;
     DesktopSettings Desktops;
+    RemapSettings Remap;
     std::vector<ActionEntry> Actions;
     /// Verbs already offered as a ready-made entry: one deleted stays deleted, one registered later shows up once.
     std::set<std::string> SeededVerbs;

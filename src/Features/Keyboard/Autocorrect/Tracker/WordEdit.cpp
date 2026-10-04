@@ -1,22 +1,15 @@
 #include "WordEdit.hpp"
 
+#include "Core/Input/Input.hpp"
+
 namespace WordEdit {
 namespace {
     /// Tapped between the press and release of Alt or Win: the release alone would open the menu or Start.
-    constexpr WORD UnassignedVk = 0xE8;
+    constexpr uint8_t UnassignedVk = 0xE8;
     constexpr uint8_t RestoreBits = static_cast<uint8_t>(~AltWinBits);
 
-    INPUT _key(const WORD vk, const bool up) {
-        const bool extended = vk == VK_RCONTROL || vk == VK_RMENU || vk == VK_LWIN || vk == VK_RWIN;
-        INPUT input{.type = INPUT_KEYBOARD};
-        input.ki = {.wVk = vk,
-                    .wScan = static_cast<WORD>(MapVirtualKeyW(vk, MAPVK_VK_TO_VSC)),
-                    .dwFlags = (up ? KEYEVENTF_KEYUP : 0u) | (extended ? KEYEVENTF_EXTENDEDKEY : 0u)};
-        return input;
-    }
-
-    void _tap(std::vector<INPUT>& edit, const WORD vk, const size_t times = 1) {
-        const INPUT pair[] = {_key(vk, false), _key(vk, true)};
+    void _tap(std::vector<INPUT>& edit, const uint8_t vk, const size_t times = 1) {
+        const INPUT pair[] = {Input::KeyInput(vk, false), Input::KeyInput(vk, true)};
         for (size_t i = 0; i < times; ++i) {
             edit.insert(edit.end(), std::begin(pair), std::end(pair));
         }
@@ -33,7 +26,7 @@ namespace {
     void _press(std::vector<INPUT>& edit, const uint8_t modifiers, const bool up) {
         for (size_t i = 0; i < ModifierVks.size(); ++i) {
             if (modifiers & (1u << i)) {
-                edit.push_back(_key(ModifierVks[i], up));
+                edit.push_back(Input::KeyInput(ModifierVks[i], up));
             }
         }
     }

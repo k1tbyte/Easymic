@@ -5,7 +5,6 @@
 #include "Core/Hotkeys/HotkeyCapture.hpp"
 #include "Core/Hotkeys/KeyNames.hpp"
 #include "DialogControls.hpp"
-#include "Platform/Windowing/WindowCatalog.hpp"
 #include "Resources/Resource.h"
 #include "Str.hpp"
 #include "Tokens.hpp"
@@ -41,36 +40,13 @@ namespace {
         SetDlgItemTextW(dialog, IDC_ACTION_HOTKEY, keys.empty() ? L"Click to bind" : Str::Utf8ToWide(keys).c_str());
     }
 
-    void _populateAppCombo(HWND dialog) {
-        const HWND combo = GetDlgItem(dialog, IDC_ACTION_APP);
-        const std::wstring text = Controls::Text(combo);
-
-        SendMessageW(combo, CB_RESETCONTENT, 0, 0);
-        for (const auto& name : WindowCatalog::AppNames()) {
-            SendMessageW(combo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(name.c_str()));
-        }
-        SetWindowTextW(combo, text.c_str());
-    }
-
-    /// While a combination is typed the dialog manager must not read ESC as Cancel or ENTER as OK.
-    LRESULT CALLBACK _hotkeyButtonProc(HWND button, UINT message, WPARAM wParam, LPARAM lParam,
-                                       UINT_PTR id, DWORD_PTR) {
-        if (message == WM_GETDLGCODE && HotkeyCapture::IsActive()) {
-            return DLGC_WANTALLKEYS;
-        }
-
-        if (message == WM_NCDESTROY) {
-            RemoveWindowSubclass(button, _hotkeyButtonProc, id);
-        }
-
-        return DefSubclassProc(button, message, wParam, lParam);
-    }
-
     void _startCapture(HWND dialog, HotkeyTrigger& trigger) {
         SetDlgItemTextW(dialog, IDC_ACTION_HOTKEY, L"Press desired key combination or ESC to clear...");
 
-        const bool started = HotkeyCapture::Start(dialog, [dialog, &trigger](const uint64_t mask) {
-            trigger.Keys = mask ? KeyNames::Format(mask) : std::string{};
+        const bool started = HotkeyCapture::Start(dialog, [dialog, &trigger](const std::optional<uint64_t> mask) {
+            if (mask) {
+                trigger.Keys = *mask ? KeyNames::Format(*mask) : std::string{};
+            }
             _setHotkeyText(dialog, trigger.Keys);
         });
 
@@ -231,7 +207,6 @@ namespace {
                             reinterpret_cast<LPARAM>(L"e.g. chrome.exe (empty = global)"));
 
         _setHotkeyText(dialog, trigger.Keys);
-        SetWindowSubclass(GetDlgItem(dialog, IDC_ACTION_HOTKEY), _hotkeyButtonProc, 0, 0);
     }
 
     void _fill(HWND dialog, const DialogState& state) {
@@ -329,7 +304,7 @@ namespace {
                         HotkeyCapture::Cancel();
                         _setHotkeyText(dialog, state.trigger->Keys);
                     }
-                    _populateAppCombo(dialog);
+                    Controls::FillAppCombo(GetDlgItem(dialog, IDC_ACTION_APP));
                 }
                 return true;
 

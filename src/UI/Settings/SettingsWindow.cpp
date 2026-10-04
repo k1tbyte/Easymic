@@ -232,21 +232,35 @@ INT_PTR SettingsWindow::OnDestroy() {
 }
 
 void SettingsWindow::PopulateTreeView() const {
-    HTREEITEM firstItem = nullptr;
-
-    for (size_t i = 0; i < SettingsHost::Pages.size(); i++) {
-        TVINSERTSTRUCTW insert{};
-        insert.hParent = TVI_ROOT;
-        insert.hInsertAfter = TVI_LAST;
+    const auto& pages = SettingsHost::Pages;
+    const auto parentOf = [&](const SettingsPage& page) {
+        return std::ranges::find_if(pages, [&](const SettingsPage& other) {
+            return page.Parent && !other.Parent && wcscmp(other.Title, page.Parent) == 0;
+        }) - pages.begin();
+    };
+    std::vector<HTREEITEM> items(pages.size());
+    const auto insert = [&](const size_t i, const HTREEITEM parent) {
+        TVINSERTSTRUCTW insert{.hParent = parent, .hInsertAfter = TVI_LAST};
         insert.item.mask = TVIF_TEXT | TVIF_PARAM;
-        insert.item.pszText = const_cast<wchar_t*>(SettingsHost::Pages[i].Title);
+        insert.item.pszText = const_cast<wchar_t*>(pages[i].Title);
         insert.item.lParam = static_cast<LPARAM>(i);
+        items[i] = (HTREEITEM)SendMessageW(_hwndTreeView, TVM_INSERTITEMW, 0, (LPARAM)&insert);
+    };
 
-        const auto item = (HTREEITEM)SendMessageW(_hwndTreeView, TVM_INSERTITEMW, 0, (LPARAM)&insert);
-        firstItem = firstItem ? firstItem : item;
+    // Roots first, so a page listed before its parent still finds it
+    for (size_t i = 0; i < pages.size(); i++) {
+        if (parentOf(pages[i]) == std::ssize(pages)) {
+            insert(i, TVI_ROOT);
+        }
+    }
+    for (size_t i = 0; i < pages.size(); i++) {
+        if (const auto parent = parentOf(pages[i]); parent < std::ssize(pages)) {
+            insert(i, items[parent]);
+            TreeView_Expand(_hwndTreeView, items[parent], TVE_EXPAND);
+        }
     }
 
-    SendMessageW(_hwndTreeView, TVM_SELECTITEM, TVGN_CARET, (LPARAM)firstItem);
+    SendMessageW(_hwndTreeView, TVM_SELECTITEM, TVGN_CARET, (LPARAM)(items.empty() ? nullptr : items[0]));
 }
 
 void SettingsWindow::OnTreeViewSelectionChanged(HTREEITEM hItem) {

@@ -147,6 +147,26 @@ add_unit_test(ActionUiTest
     LIBS comctl32 comdlg32 dwmapi gdiplus winmm
     LINK_OPTIONS /MANIFEST:NO)
 
+add_unit_test(HotkeyCaptureTest
+    SOURCES tests/Input/HotkeyCaptureTest.cpp src/Core/Input/Router.cpp
+    INCLUDES src src/Core
+    LIBS user32)
+
+add_unit_test(RemapTableTest
+    SOURCES tests/Remap/RemapTableTest.cpp src/Features/Remap/RemapTable.cpp src/Core/Hotkeys/KeyNames.cpp
+            src/Platform/Windowing/Foreground.cpp src/Platform/Windowing/WindowCatalog.cpp
+            src/Platform/Diagnostics/Logger.cpp
+    INCLUDES src src/Core src/Platform
+    LIBS dwmapi winmm)
+
+add_unit_test(RemapStateTest
+    SOURCES tests/Remap/RemapStateTest.cpp src/Features/Remap/RemapState.cpp src/Features/Remap/RemapTable.cpp
+            src/Core/Input/Router.cpp src/Core/Hotkeys/KeyNames.cpp
+            src/Platform/Windowing/Foreground.cpp src/Platform/Windowing/WindowCatalog.cpp
+            src/Platform/Diagnostics/Logger.cpp
+    INCLUDES src src/Core src/Platform
+    LIBS dwmapi winmm)
+
 add_unit_test(TextLayoutTest
     SOURCES tests/Platform/TextLayoutTest.cpp
     INCLUDES src

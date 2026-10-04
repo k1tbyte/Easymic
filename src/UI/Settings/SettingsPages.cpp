@@ -255,7 +255,7 @@ namespace {
              ShellExecuteW(nullptr, L"open", Str::Utf8ToWide(REPO_URL).c_str(), nullptr, nullptr, SW_SHOWNORMAL);
          },
          .Height = 10, .Create = _createLinks},
-        {.Kind = RowKind::Custom, .Height = 150, .Create = _createLog},
+        {.Kind = RowKind::Custom, .Create = _createLog},
     };
 
 } // anonymous namespace
@@ -266,7 +266,7 @@ void SettingsPages::Register(AppConfig& config) {
     SettingsHost::AddPage({.Title = L"Overlay", .Rows = OverlayRows});
     SettingsHost::AddPage({.Title = L"Tray", .Rows = TrayRows});
     ActionsPage::Register(config);
-    SettingsHost::AddPage({.Title = L"Hotkeys", .Rows = Hotkeys});
+    SettingsHost::AddPage({.Title = SettingsHost::HotkeysPage, .Rows = Hotkeys});
     SettingsHost::AddPage({.Title = L"About", .Rows = About, .Order = SettingsHost::Last});
 }
 

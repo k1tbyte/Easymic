@@ -36,6 +36,16 @@ constexpr uint64_t SingleKey(const uint8_t vk) {
     return uint64_t{vk} << 8;
 }
 
+/// The VK of a modifier's bit; 0 unless exactly one is set.
+constexpr uint8_t ModifierVk(const uint8_t bits) {
+    for (const Modifier& modifier : Modifiers) {
+        if (modifier.Bit == bits) {
+            return modifier.Vk;
+        }
+    }
+    return 0;
+}
+
 struct KeyList {
     std::array<uint8_t, 7> Vk{};
     size_t Count = 0;
@@ -54,6 +64,16 @@ constexpr KeyList KeysOf(uint64_t mask) {
     return keys;
 }
 
+/// The one key a mask names, modifier or not; 0 for none or a combination.
+constexpr uint8_t SingleVk(const uint64_t mask) {
+    const KeyList keys = KeysOf(mask);
+    const uint8_t modifiers = static_cast<uint8_t>(mask);
+    if (keys.Count == 1 && !modifiers) {
+        return keys.Vk[0];
+    }
+    return keys.Count ? uint8_t{0} : ModifierVk(modifiers);
+}
+
 /// A modifier VK is held when its bit is set; any other VK when it is among the keys.
 constexpr bool Contains(const uint64_t mask, const uint8_t vk) {
     if (const uint8_t bit = ModifierBits[vk]) {
@@ -67,16 +87,22 @@ constexpr bool Contains(const uint64_t mask, const uint8_t vk) {
     return false;
 }
 
+constexpr bool IsMouseButton(const uint8_t vk) {
+    return vk == VK_LBUTTON || vk == VK_RBUTTON || (vk >= VK_MBUTTON && vk <= VK_XBUTTON2);
+}
+
 constexpr bool HasMouseButton(const uint64_t mask) {
     for (const uint8_t vk : KeysOf(mask)) {
-        switch (vk) {
-            case VK_LBUTTON: case VK_RBUTTON: case VK_MBUTTON: case VK_XBUTTON1: case VK_XBUTTON2:
-                return true;
-            default:
-                break;
+        if (IsMouseButton(vk)) {
+            return true;
         }
     }
     return false;
+}
+
+/// A left or right click with nothing else held: the click that operates every window.
+constexpr bool IsPlainClick(const uint64_t mask) {
+    return mask == SingleKey(VK_LBUTTON) || mask == SingleKey(VK_RBUTTON);
 }
 
 struct KeyChord {

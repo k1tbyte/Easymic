@@ -5,6 +5,8 @@
 #include <initializer_list>
 #include <string>
 
+#include "WindowCatalog.hpp"
+
 namespace Controls {
 
     /// Laid out in dialog's units and font; dialog may be the parent or the dialog a plain window borrows its scale from.
@@ -22,6 +24,16 @@ namespace Controls {
         std::wstring text(static_cast<size_t>(GetWindowTextLengthW(control)) + 1, L'\0');
         text.resize(GetWindowTextW(control, text.data(), static_cast<int>(text.size())));
         return text;
+    }
+
+    /// The running apps, kept apart from whatever the user typed into the box.
+    inline void FillAppCombo(HWND combo) {
+        const std::wstring text = Text(combo);
+        SendMessageW(combo, CB_RESETCONTENT, 0, 0);
+        for (const auto& name : WindowCatalog::AppNames()) {
+            SendMessageW(combo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(name.c_str()));
+        }
+        SetWindowTextW(combo, text.c_str());
     }
 
     /// A tab-walkable container window; null when its class cannot be registered.

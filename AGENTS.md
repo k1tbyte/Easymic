@@ -24,7 +24,7 @@ violation (`scripts/check-architecture.ps1`).
 - `src/Platform/` - thin Win32 wrappers used by more than one owner (a single owner keeps its own):
   `Diagnostics/`, `Gfx/`, `Windowing/`, `System/`, and the flat `Event`, `File`, `Str`.
   Includes none of `Core/`, `Features/`, `UI/`.
-- `src/Features/<Slice>/` - `Microphone`, `Keyboard`, `Launcher`, `Desktops`, `WindowTools`. Includes only
+- `src/Features/<Slice>/` - `Microphone`, `Keyboard`, `Remap`, `Launcher`, `Desktops`, `WindowTools`. Includes only
   `Core/` and `Platform/`; what two slices share goes to `Core/`.
 - `src/UI/` - `MainWindow` (frame: overlay window, tray, settings session), settings (row tables ->
   controls; the frame's pages in `SettingsPages`, the Actions and Hotkeys pages), the overlay surface and

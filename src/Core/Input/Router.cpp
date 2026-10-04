@@ -52,6 +52,9 @@ namespace {
             if (verdict == Verdict::Deliver) {
                 return false;
             }
+            if (verdict == Verdict::Suppress) {
+                return true;
+            }
             if (verdict == Verdict::Consume && down) {
                 if (!repeat && !_delivered[level][vk]) {
                     _owners[level][vk] = static_cast<uint8_t>(i);
@@ -103,14 +106,17 @@ Wants Needed() {
 }
 
 void Reset() {
-    for (auto& level : _owners) {
-        level.fill(NoOwner);
+    for (StageState& state : _state) {
+        state.Down.reset();
     }
+    // Owners outlive the calls: what a stage sends while releasing must not reach a stage that ate the key
     for (size_t i = 0; i < _stages.size(); ++i) {
-        _state[i].Down.reset();
         if (_state[i].Enabled && _stages[i].OnReset) {
             _stages[i].OnReset();
         }
+    }
+    for (auto& level : _owners) {
+        level.fill(NoOwner);
     }
 }
 

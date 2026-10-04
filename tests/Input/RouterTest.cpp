@@ -17,6 +17,7 @@ namespace {
         int Resets = 0;
         HoldId LastHold = 0;
         void (*During)(const KeyEvent&) = nullptr;
+        void (*DuringReset)() = nullptr;
     };
 
     Probe _a{'a'}, _b{'b'}, _c{'c'};
@@ -35,7 +36,12 @@ namespace {
     }
 
     template <Probe& P>
-    void _onReset() { ++P.Resets; }
+    void _onReset() {
+        ++P.Resets;
+        if (P.DuringReset) {
+            P.DuringReset();
+        }
+    }
 
     template <Probe& P>
     void _onHold(const HoldId id) { P.LastHold = id; }
@@ -113,6 +119,21 @@ namespace {
         Check(_trace == "a+A b+A c+A a-A b-A c-A", "and the stages after still see it");
     }
 
+    void SuppressDropsOneEvent() {
+        Fresh();
+        _b.Answer = Verdict::Suppress;
+        Check(Press(A), "a suppressed down is swallowed");
+        Check(_trace == "a+A b+A", "the stages after it never see it");
+        _b.Answer = Verdict::Next;
+        Check(!Release(A), "it claims nothing: the up goes to the app");
+
+        Fresh();
+        Press(A);
+        _b.Answer = Verdict::Suppress;
+        Check(Release(A), "a suppressed up is swallowed, which a consumed one is not");
+        Check(_trace == "a+A b+A c+A a-A b-A", "and stops at the stage");
+    }
+
     void WantsFilterTheKind() {
         Fresh();
         Router::Enable(b, WantButtons);
@@ -162,6 +183,20 @@ namespace {
         Check(_a.Resets == resets + 1, "a reset tells every enabled stage");
         Check(!Release(A), "nothing is owned after a reset");
         Check(_trace == "a+A b+A", "and nobody saw a down since, so nobody gets the up");
+    }
+
+    void ResetKeepsOwnersWhileStagesReset() {
+        Fresh();
+        _c.Answer = Verdict::Consume;
+        Router::Key(B, true, false, 1);
+        _c.Answer = Verdict::Next;
+        static bool swallowed;
+        swallowed = false;
+        _a.DuringReset = [] { swallowed = Router::Key(B, false, false, 1); };
+        Router::Reset();
+        _a.DuringReset = nullptr;
+        Check(swallowed, "what a stage sends while resetting still meets the stage that ate its down");
+        Check(!Router::Key(B, false, false, 1), "and the claim is gone after the reset");
     }
 
     void SendReentersInsideTheSender() {
@@ -402,11 +437,13 @@ int main() {
     DeliverStopsThePipeline();
     NoUpWithoutItsDown();
     ConsumingAnUpIsIgnored();
+    SuppressDropsOneEvent();
     WantsFilterTheKind();
     LevelsSkipTheSender();
     OwnershipIsPerLevel();
     DisabledOwnerStillSwallows();
     ResetForgetsEverything();
+    ResetKeepsOwnersWhileStagesReset();
     ConsumedRepeatOfADeliveredDownLeavesTheUp();
     ResetKeepsWhatTheAppSaw();
     SentBackKeyDoesNotHideTheEatenOne();

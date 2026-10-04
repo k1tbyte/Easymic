@@ -9,6 +9,7 @@
 
 #include "Hold.hpp"
 #include "Router.hpp"
+#include "Hotkeys/KeyChord.hpp"
 #include "definitions.h"
 
 namespace Input {
@@ -279,6 +280,7 @@ namespace {
         if (desktopSwitch) {
             UnhookWinEvent(desktopSwitch);
         }
+        Router::Reset();
         _release();
         for (HHOOK* hook : {&_keyboard, &_mouse}) {
             if (*hook) {
@@ -351,6 +353,28 @@ void Post(Work work) {
     if (!PostThreadMessageW(thread, WM_INPUT_RUN, 0, reinterpret_cast<LPARAM>(posted))) {
         delete posted;
     }
+}
+
+INPUT KeyInput(const uint8_t vk, const bool up) {
+    if (IsMouseButton(vk)) {
+        return _buttonInput(vk, !up);
+    }
+    // Browser, volume, media and launch keys
+    bool extended = vk >= VK_BROWSER_BACK && vk <= VK_LAUNCH_APP2;
+    switch (vk) {
+        case VK_RCONTROL: case VK_RMENU: case VK_LWIN: case VK_RWIN: case VK_APPS: case VK_NUMLOCK:
+        case VK_DIVIDE: case VK_INSERT: case VK_DELETE: case VK_HOME: case VK_END: case VK_PRIOR:
+        case VK_NEXT: case VK_LEFT: case VK_UP: case VK_RIGHT: case VK_DOWN: case VK_CANCEL: case VK_SLEEP:
+            extended = true;
+            break;
+        default:
+            break;
+    }
+    INPUT input{.type = INPUT_KEYBOARD};
+    input.ki = {.wVk = vk,
+                .wScan = static_cast<WORD>(MapVirtualKeyW(vk, MAPVK_VK_TO_VSC)),
+                .dwFlags = (up ? KEYEVENTF_KEYUP : 0u) | (extended ? KEYEVENTF_EXTENDEDKEY : 0u)};
+    return input;
 }
 
 UINT Send(const std::span<INPUT> inputs, const std::string_view from) {

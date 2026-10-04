@@ -43,5 +43,13 @@ AppConfig AppConfig::Load() {
         }
         binding.Trigger.App = Foreground::CanonicalApp(binding.Trigger.App);
     }
+    for (auto& rule : config.Remap.Rules) {
+        for (std::string* key : {&rule.From, &rule.To}) {
+            if (const uint64_t mask = KeyNames::Parse(*key)) {
+                *key = KeyNames::Format(mask);
+            }
+        }
+        rule.App = Foreground::CanonicalApp(rule.App);
+    }
     return config;
 }

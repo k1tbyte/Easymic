@@ -319,7 +319,7 @@ namespace UAC { bool IsElevated() { return false; } }
 namespace HotkeyCapture {
     bool IsActive() { return false; }
     uint64_t CapturedMask() { return 0; }
-    bool Start(HWND, DoneCallback) { return false; }
+    bool Start(HWND, DoneCallback, Options) { return false; }
     void Finish() {}
     void Cancel() {}
 }
