@@ -157,6 +157,19 @@ FONT 8, "Ms Shell Dlg"
     PUSHBUTTON      "Cancel", IDCANCEL, 182, 83, 50, 14
 }
 
+IDD_SNIPPET_EDIT DIALOGEX 0, 0, 260, 90
+STYLE DS_MODALFRAME | DS_SHELLFONT | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Snippet"
+FONT 8, "Ms Shell Dlg"
+{
+    LTEXT           "Trigger", IDC_STATIC, 8, 8, 244, 8
+    EDITTEXT        IDC_SNIPPET_TRIGGER, 8, 19, 244, 13, ES_AUTOHSCROLL
+    LTEXT           "Text", IDC_STATIC, 8, 36, 244, 8
+    EDITTEXT        IDC_SNIPPET_TEXT, 8, 47, 244, 13, ES_AUTOHSCROLL
+    DEFPUSHBUTTON   "OK", IDOK, 148, 68, 50, 14, WS_GROUP
+    PUSHBUTTON      "Cancel", IDCANCEL, 202, 68, 50, 14
+}
+
 /////////////////////////////////////////////////////////////////////////////
 //
 // Version

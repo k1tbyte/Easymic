@@ -18,6 +18,12 @@ struct glz::meta<AutoCorrectMode> {
 };
 
 template <>
+struct glz::meta<SnippetKey> {
+    using enum SnippetKey;
+    static constexpr auto value = enumerate(Space, Tab);
+};
+
+template <>
 struct glz::meta<WordMatch> {
     using enum WordMatch;
     static constexpr auto value = enumerate(Exact, StartsWith, Contains);

@@ -1,11 +1,13 @@
 #pragma once
 
 #include <memory>
+#include <string_view>
 
 #include "Features/Keyboard/Layout/InputLanguage.hpp"
 #include "AppFilter.hpp"
 #include "Core/Input/Input.hpp"
 #include "Features/Keyboard/Autocorrect/Judge.hpp"
+#include "Features/Keyboard/Snippets/Snippets.hpp"
 #include "TypedWord.hpp"
 
 /// Input-thread state shared by WordTracker.cpp (keys) and WordHold.cpp (holds).
@@ -34,7 +36,10 @@ namespace WordTracker {
         bool Early = false;
     };
 
+    inline constexpr std::string_view StageId = "kbd.text";
+
     inline std::shared_ptr<const Autocorrect::Runtime> _runtime;
+    inline std::shared_ptr<const Snippets::Compiled> _snippets;
     inline Autocorrect::AppFilter _apps;
     inline TypedWord::Word _word;
     /// The version of the word's keys the judge was told: a verdict on another version is stale.
@@ -71,4 +76,6 @@ namespace WordTracker {
 
     void _onHold(Input::HoldId id);
     void _decideHeld(int from, HKL layout, HWND focus, const Convert::Verdict* ready, bool early = false);
+    /// The word is a snippet's trigger and `tab` is the key the snippets expand on: a hold takes it, false otherwise.
+    bool _expand(bool tab);
 }

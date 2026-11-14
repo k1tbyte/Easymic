@@ -15,8 +15,6 @@ namespace {
     using TypedWord::MaxSpaces;
     using TypedWord::TypingKeys;
 
-    constexpr std::string_view StageId = "kbd.text";
-
     /// The caret left the text the words describe. Win+Space switches the layout: an erase and retype across it teaches.
     void _drop(const bool switching = false) {
         _word.Clear();
@@ -118,7 +116,7 @@ namespace {
     }
 
     void _onSpace(const bool repeat) {
-        if (_judging() && !repeat) {
+        if (!repeat && !_expand(false) && _judging()) {
             _judgeWord();
         }
         _erased.Text.Count = 0;
@@ -144,45 +142,49 @@ namespace {
         _wordChanged();
     }
 
-    void _track(const Input::KeyEvent& event) {
+    /// Consume only for the Tab a snippet took: the app never sees it.
+    Input::Verdict _track(const Input::KeyEvent& event) {
+        using Input::Verdict;
         if (const uint8_t bit = WordEdit::BitOf[event.Vk]) {
             _modifiers = event.Down ? _modifiers | bit : _modifiers & ~bit;
-            return;
+            return Verdict::Next;
         }
         if (!event.Down) {
-            return;
+            return Verdict::Next;
         }
         if (event.Vk == VK_CAPITAL) {
             if (!event.Repeat) {
                 _caps = !_caps;
             }
-            return;
+            return Verdict::Next;
         }
         const HWND window = GetForegroundWindow();
         if (!_enterWindow(window)) {
-            return;
+            return Verdict::Next;
         }
         const bool chord = _modifiers & WordEdit::ChordBits;
         const Convert::Key key{event.Vk, (_modifiers & WordEdit::ShiftBits) != 0, _caps};
         _followUndo(chord, key);
         if (event.Vk == VK_SPACE && !chord && _isHeldSpace(window)) {
-            return;
+            return Verdict::Next;
         }
         _held.TypedSince = true;
         if (!chord && event.Vk == VK_BACK) {
             _onBackspace();
         } else if (!chord && event.Vk == VK_SPACE) {
             _onSpace(event.Repeat);
+        } else if (event.Vk == VK_TAB && !_modifiers && !event.Repeat && _expand(true)) {
+            return Verdict::Consume;
         } else if (chord || !TypingKeys[event.Vk]) {
             _onCaretKey(event.Vk);
         } else {
             _onTypingKey(key);
         }
+        return Verdict::Next;
     }
 
     Input::Verdict _onKey(const Input::KeyEvent& event) {
-        _track(event);
-        return Input::Verdict::Next;
+        return _track(event);
     }
 
     void _reset() {
@@ -203,9 +205,11 @@ namespace {
         Input::Add({.Id = StageId, .Order = 300, .OnKey = &_onKey, .OnReset = &_reset, .OnHold = &_onHold});
     }
 
-    void Use(std::shared_ptr<const Autocorrect::Runtime> runtime, const bool on) {
-        Input::Post([runtime = std::move(runtime)]() mutable {
+    void Use(std::shared_ptr<const Autocorrect::Runtime> runtime, std::shared_ptr<const Snippets::Compiled> snippets,
+             const bool on) {
+        Input::Post([runtime = std::move(runtime), snippets = std::move(snippets)]() mutable {
             _runtime = std::move(runtime);
+            _snippets = std::move(snippets);
             Judge::Use(_runtime);
             _reset();
         });

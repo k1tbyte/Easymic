@@ -192,6 +192,11 @@ add_unit_test(TypedWordTest
     SOURCES tests/Keyboard/TypedWordTest.cpp
     INCLUDES src)
 
+add_unit_test(SnippetsTest
+    SOURCES tests/Keyboard/SnippetsTest.cpp src/Features/Keyboard/Snippets/Snippets.cpp
+            src/Features/Keyboard/Convert/LayoutTable.cpp
+    INCLUDES src src/Core src/Platform)
+
 add_unit_test(PackTest
     SOURCES tests/Keyboard/PackTest.cpp src/Features/Keyboard/Convert/Pack.cpp
             src/Features/Keyboard/Convert/Alphabet.cpp
@@ -214,6 +219,7 @@ add_unit_test(KeyboardUiTest
     SOURCES tests/Keyboard/KeyboardUiTest.cpp ${RESOURCE} src/Core/Dispatcher.cpp
             src/UI/Settings/SettingsWindow.cpp src/UI/Settings/SettingsRows.cpp
             ${KEYBOARD_SETTINGS_FILES}
+            src/Features/Keyboard/Snippets/Snippets.cpp src/Features/Keyboard/Convert/LayoutTable.cpp
             src/Features/Keyboard/Autocorrect/Rules/UserRules.cpp src/Features/Keyboard/Layout/InputLanguage.cpp
             src/Features/Keyboard/Convert/Pack.cpp src/Features/Keyboard/Convert/Alphabet.cpp
             src/Platform/Windowing/Foreground.cpp src/Platform/Windowing/WindowCatalog.cpp

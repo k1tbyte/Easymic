@@ -8,6 +8,7 @@
 #include "Features/Keyboard/KeyboardPacks.hpp"
 #include "ExcludedApps.hpp"
 #include "RulesPage.hpp"
+#include "SnippetsPage.hpp"
 #include "Str.hpp"
 
 #include <algorithm>
@@ -234,10 +235,23 @@ namespace {
          .Create = [](HWND page, const RECT& cell, int id) { RulesPage::Create(page, cell, id, *_config); }},
     };
 
+    std::span<const wchar_t* const> _snippetKeyItems() {
+        static constexpr const wchar_t* items[] = {L"Space", L"Tab"};
+        return items;
+    }
+
+    constexpr SettingsRow SnippetsRows[] = {
+        {.Kind = RowKind::Combo, .Label = L"Expand on",
+         .Field = Bind<&AppConfig::Keyboard, &KeyboardSettings::ExpandOn>(), .Items = &_snippetKeyItems},
+        {.Kind = RowKind::Custom,
+         .Create = [](HWND page, const RECT& cell, int id) { SnippetsPage::Create(page, cell, id, *_config); }},
+    };
+
     constexpr SettingsTab Tabs[] = {
         {L"General", GeneralRows},
         {L"Excluded apps", ExcludedAppsRows},
         {L"Rules", RulesRows},
+        {L"Snippets", SnippetsRows},
     };
 
 } // anonymous namespace

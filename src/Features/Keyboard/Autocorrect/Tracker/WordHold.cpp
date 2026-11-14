@@ -1,3 +1,4 @@
+#include <array>
 #include <optional>
 #include <span>
 #include <string>
@@ -210,6 +211,45 @@ namespace {
         });
     }
 
+    /// Nothing expanded: the Tab the hold ate goes out in its place, or after it once the hold expired.
+    void _passTab(const Input::HoldId id) {
+        std::array<INPUT, 2> tap{Input::KeyInput(VK_TAB, false), Input::KeyInput(VK_TAB, true)};
+        if (!Input::Commit(id, tap)) {
+            Input::Send(tap, StageId);
+        }
+    }
+
+    /// Empty `text`: the field is guarded. A reset hold is dropped, its Tab with it.
+    void _expandResult(const Input::HoldId id, const std::wstring& text, const bool tab) {
+        if (!id || id != _held.Id) {
+            return;
+        }
+        if (text.empty() || !_onTarget()) {
+            if (tab) {
+                _held.Id = 0;
+                _passTab(id);
+            } else {
+                _held.Word.Spaces = _held.AutoSpaces;
+                _unhold();
+            }
+            return;
+        }
+        _held.Id = 0;
+        _undo = {};
+        if (!Input::Commit(id, WordEdit::Replace(_held.Word.Count, 0, text, _held.Modifiers)) && tab) {
+            _passTab(id);
+        }
+    }
+
+    /// Edit lane: the password check, then the text goes to the input thread under this hold.
+    void _settleSnippet(const std::shared_ptr<const Runtime>& runtime, const HWND focus, std::wstring text,
+                        const bool tab) {
+        if (Autocorrect::Guarded(*runtime, focus)) {
+            text.clear();
+        }
+        Input::Post([id = Input::CurrentHold(), text = std::move(text), tab] { _expandResult(id, text, tab); });
+    }
+
 } // anonymous namespace
 
     void _onHold(const Input::HoldId id) {
@@ -245,6 +285,28 @@ namespace {
         _held.AutoSpaces = !early;
         _held.Early = early;
         _held.Word.EarlyAt = early ? _held.Word.Count : 0;
+    }
+
+    bool _expand(const bool tab) {
+        if (!_runtime || !_snippets || _snippets->OnTab() != tab || !_word.Count || _word.Spaces) {
+            return false;
+        }
+        const HWND focus = InputLanguage::FocusedWindow();
+        const HKL layout = focus ? _layoutOf(_word, focus) : nullptr;
+        const Convert::LayoutTable* table = layout ? _runtime->Find(layout) : nullptr;
+        const std::wstring* text = table ? _snippets->Find(*table, {_word.Keys.data(), _word.Count}) : nullptr;
+        if (!text) {
+            return false;
+        }
+        const Input::HoldId before = _held.Id;
+        Input::Edit([runtime = _runtime, focus, text = *text, tab]() mutable {
+            _settleSnippet(runtime, focus, std::move(text), tab);
+        });
+        if (_held.Id == before) {
+            return false;
+        }
+        _held.AutoSpaces = !tab;
+        return true;
     }
 
     void ConvertWord(const Input::HoldId id, const bool remember) {

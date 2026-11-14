@@ -54,7 +54,7 @@ paths:
 | `hotkeys.capture` | 0 | `Core/Hotkeys` | a dialog captures keys (it eats input; a plain left or right click goes through and binds nothing, unless the dialog asked for it as a remap target) |
 | `remap` | 100 | `Features/Remap` | a remap rule parses |
 | `hotkeys` | 200 | `Core/Hotkeys` | a hotkey is registered |
-| `kbd.text` | 300 | `Features/Keyboard` | convert is bound or autocorrect is on |
+| `kbd.text` | 300 | `Features/Keyboard` | convert is bound, autocorrect is on or a snippet exists |
 
 `remap` consumes the down and sends the target keys at its own level, so hotkeys and `kbd.text` see the
 result, never the physical key. A rule's trigger is a key alone, which fires under any held keys and lets

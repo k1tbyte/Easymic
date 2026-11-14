@@ -19,7 +19,8 @@ paths:
   - `Runtime` (tables, packs, rules, settings), built on Restore and reused while the settings it reads and
     the installed layouts are unchanged; `Decide`, `AutocorrectLog`, `Autocorrect` (verdicts, feedback).
   - `Rules/` - `UserRules` (the user's rules, compiled for the judge), `Learning`.
-- `Settings/` - the Keyboard page, its Excluded apps and Rules tabs, the rule dialog.
+- `Snippets/` - `Snippets`: the user's triggers and texts (`Keyboard.Snippets`), compiled for the input thread.
+- `Settings/` - the Keyboard page, its Excluded apps, Rules and Snippets tabs, their dialogs.
 - `Convert/` - the engine, shared with `tools/Keyboard/langpack`: `LayoutTable`, `Pack` (with its
   `Alphabet`), `Rules`, `Detector`.
 - `Layout/` - `InputLanguage`, `LayoutLayer`.
@@ -58,6 +59,14 @@ paths:
   `kbd.undo_remember` Never (an undone mid-word fix: a Never start). Erasing and retyping teaches too.
 - A taught rule never overrides the user: the same text with the other answer, or an Always under a Never
   that covers it, is dropped with a notification (`UserRules::Conflict`, `Learning::_file`).
+- Snippets (`Keyboard.Snippets`, the Snippets tab): a word whose text on the current layout equals a trigger
+  (whole word, ignoring case, one-line text) is replaced by the text when the expand key follows: Space
+  (`ExpandOn`, default; the Space is kept) or Tab (the stage consumes it). The match is `Compiled::Find`
+  on the input thread without allocation; the hold then runs the password check (`Guarded`) and commits
+  `WordEdit::Replace`. A snippet wins over autocorrect for its word, works with autocorrect off, and
+  needs the conversion pair to resolve (two installed layouts). A Tab the hold ate comes back when
+  nothing expanded. Shift+Tab, chords, repeats and excluded apps never expand. Expansions teach
+  nothing and have no undo; MidWord can still convert a trigger before its key.
 - Undo returns the fix and what was typed after it; a caret move, chord, layout switch or next fix ends
   it. Not tracked: excluded apps, fullscreen windows, an unresolved foreground app.
 

@@ -16,6 +16,7 @@ int main() {
           "keyboard defaults are off and empty");
     Check(defaults.SkipPasswords && defaults.SkipFullscreen && defaults.FrequencyAnalysis,
           "keyboard guards are on by default");
+    Check(defaults.Snippets.empty() && defaults.ExpandOn == SnippetKey::Space, "no snippets, expanding on Space");
 
     Bind<&AppConfig::Keyboard, &KeyboardSettings::AutoCorrect>().Set(cfg, 2);
     Bind<&AppConfig::Keyboard, &KeyboardSettings::Exclude>().Text(cfg) = "notepad.exe, chrome.exe";
@@ -26,6 +27,8 @@ int main() {
     cfg.Keyboard.Learned.Rules = {{.Text = ",he["}, {.Text = "ofc", .Always = false},
                                   {.Text = "Gh", .Match = WordMatch::Contains, .CaseSensitive = true, .Always = false},
                                   {.Text = "ghb", .Match = WordMatch::StartsWith, .Immediate = true}};
+    cfg.Keyboard.Snippets = {{.Trigger = "gitrb", .Text = "git fetch && git stash && git rebase && git stash pop"}};
+    cfg.Keyboard.ExpandOn = SnippetKey::Tab;
     cfg.Keyboard.FixSound = "Tick";
     cfg.Keyboard.FixSoundVolume = 30;
     cfg.Keyboard.FixNotification = true;
@@ -35,7 +38,8 @@ int main() {
     std::string json;
     const bool written = !glz::write_json(cfg, json);
     Check(written && json.contains(R"("AutoCorrect":"MidWord")") && json.contains(R"("Match":"Contains")")
-              && json.contains(R"("Immediate":true)") && !json.contains(R"("Always":[)"),
+              && json.contains(R"("Immediate":true)") && !json.contains(R"("Always":[)")
+              && json.contains(R"("ExpandOn":"Tab")") && json.contains(R"("Trigger":"gitrb")"),
           "keyboard serialization");
 
     AppConfig loaded;
@@ -44,7 +48,8 @@ int main() {
     AppConfig old;
     Check(!glz::read_json(old, std::string{R"({"Keyboard":{"ShowLayout":true}})"}) && old.Keyboard.ShowLayout
               && old.Keyboard.AutoCorrect == AutoCorrectMode::Off && old.Keyboard.PackA.empty()
-              && old.Keyboard.PackB.empty() && old.Keyboard.Learned == LearnedWords{},
+              && old.Keyboard.PackB.empty() && old.Keyboard.Learned == LearnedWords{} && old.Keyboard.Snippets.empty()
+              && old.Keyboard.ExpandOn == SnippetKey::Space,
           "keyboard missing-fields fallback");
     Check(!glz::read_json(old, std::string{R"({"Keyboard":{"Learned":{"Rules":[{"Text":"ghb","Match":"StartsWith"}]}}})"})
               && old.Keyboard.Learned.Rules.size() == 1 && !old.Keyboard.Learned.Rules[0].Immediate,

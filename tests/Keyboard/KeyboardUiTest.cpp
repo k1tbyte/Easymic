@@ -55,7 +55,7 @@ namespace {
 
     HWND _tab(HWND settings, const int index) {
         const HWND tabs = _child(settings, WC_TABCONTROLW);
-        Check(tabs && TabCtrl_GetItemCount(tabs) == 3, "Keyboard has three tabs");
+        Check(tabs && TabCtrl_GetItemCount(tabs) == 4, "Keyboard has four tabs");
         TabCtrl_SetCurSel(tabs, index);
         NMHDR notify{tabs, static_cast<UINT_PTR>(GetDlgCtrlID(tabs)), TCN_SELCHANGE};
         SendMessageW(GetParent(tabs), WM_NOTIFY, notify.idFrom, reinterpret_cast<LPARAM>(&notify));
@@ -85,11 +85,11 @@ namespace {
 
     void (*_onDialog)(HWND) = nullptr;
 
-    /// Answers the rule dialog from inside its own modal loop.
+    /// Answers the rule or snippet dialog from inside its own modal loop.
     void CALLBACK _answerDialog(HWND, UINT, const UINT_PTR timer, DWORD) {
         HWND dialog = nullptr;
         EnumThreadWindows(GetCurrentThreadId(), [](HWND hwnd, LPARAM found) -> BOOL {
-            if (!GetDlgItem(hwnd, IDC_RULE_WORD)) {
+            if (!GetDlgItem(hwnd, IDC_RULE_WORD) && !GetDlgItem(hwnd, IDC_SNIPPET_TRIGGER)) {
                 return TRUE;
             }
             *reinterpret_cast<HWND*>(found) = hwnd;
@@ -189,6 +189,7 @@ namespace {
             cfg.Keyboard.Learned.Rules.push_back({.Text = "word" + std::to_string(i)});
         }
         cfg.Keyboard.Learned.Rules.push_back({.Text = ",he["});
+        cfg.Keyboard.Snippets.push_back({.Trigger = "snip0", .Text = "expansion zero"});
         const AppConfig original = cfg;
         KeyboardPage::Register(cfg);
         static constexpr SettingsRow commitRows[] = {
@@ -309,6 +310,57 @@ namespace {
 
             _click(_child(page, WC_BUTTONW, L"Remove"));
             Check(ListView_GetItemCount(list) == 42 && cfg.Keyboard.Learned.Rules[0].Text == "word1", "Remove drops the row");
+
+            page = _tab(settings, 3);
+            const HWND expandOn = _child(page, WC_COMBOBOXW);
+            Check(expandOn != nullptr && _comboItem(expandOn, 0) == L"Space" && _comboItem(expandOn, 1) == L"Tab",
+                  "expand key combo has Space and Tab");
+            Check(cfg.Keyboard.ExpandOn == SnippetKey::Space, "defaults to expand on Space");
+            _choose(page, GetDlgCtrlID(expandOn), 1);
+            Check(cfg.Keyboard.ExpandOn == SnippetKey::Tab, "expand key updates to Tab");
+
+            list = _child(page, WC_LISTVIEWW);
+            Check(ListView_GetItemCount(list) == 1, "all snippets are listed");
+            Check(Header_GetItemCount(ListView_GetHeader(list)) == 2, "snippets have two columns");
+            Check(_cell(list, 0, 0) == L"snip0" && _cell(list, 0, 1) == L"expansion zero",
+                  "snippet columns show trigger and text");
+            _listFits(page, list);
+            _capture(settings, L"snippets.png");
+
+            const HWND snipEdit = _child(page, WC_BUTTONW, L"Edit...");
+            Check(!IsWindowEnabled(snipEdit), "snippet Edit waits for a selection");
+            _withDialog(_child(page, WC_BUTTONW, L"Add..."), [](HWND dialog) {
+                wchar_t title[64]{};
+                GetWindowTextW(dialog, title, static_cast<int>(std::size(title)));
+                Check(!wcscmp(title, L"New snippet"), "Add dialog title is New snippet");
+                SetDlgItemTextW(dialog, IDC_SNIPPET_TRIGGER, L"  btw  ");
+                SetDlgItemTextW(dialog, IDC_SNIPPET_TEXT, L"by the way");
+                _capture(dialog, L"snippet-dialog.png");
+                SendMessageW(dialog, WM_COMMAND, IDOK, 0);
+            });
+            const Snippet addedSnippet{.Trigger = "btw", .Text = "by the way"};
+            Check(cfg.Keyboard.Snippets.back() == addedSnippet, "Add saves the trimmed snippet");
+            Check(ListView_GetItemCount(list) == 2 && ListView_GetNextItem(list, -1, LVNI_SELECTED) == 1,
+                  "the new snippet is listed and selected");
+
+            _select(list, 1);
+            Check(IsWindowEnabled(snipEdit), "a selection enables snippet Edit");
+            _withDialog(snipEdit, [](HWND dialog) {
+                wchar_t title[64]{};
+                GetWindowTextW(dialog, title, static_cast<int>(std::size(title)));
+                Check(!wcscmp(title, L"Edit snippet"), "Edit dialog title is Edit snippet");
+                wchar_t trigger[64]{}, text[128]{};
+                GetDlgItemTextW(dialog, IDC_SNIPPET_TRIGGER, trigger, static_cast<int>(std::size(trigger)));
+                GetDlgItemTextW(dialog, IDC_SNIPPET_TEXT, text, static_cast<int>(std::size(text)));
+                Check(!wcscmp(trigger, L"btw") && !wcscmp(text, L"by the way"), "Edit shows the selected snippet");
+                SetDlgItemTextW(dialog, IDC_SNIPPET_TEXT, L"by the way!");
+                SendMessageW(dialog, WM_COMMAND, IDOK, 0);
+            });
+            Check(cfg.Keyboard.Snippets.back().Text == "by the way!" && _cell(list, 1, 1) == L"by the way!",
+                  "Edit updates the snippet text");
+
+            _click(_child(page, WC_BUTTONW, L"Remove"));
+            Check(ListView_GetItemCount(list) == 1 && cfg.Keyboard.Snippets.size() == 1, "Remove drops the snippet");
 
             page = _tab(settings, 0);
             Check(SendMessageW(GetDlgItem(page, _rowId(ShowLayoutRow)), BM_GETCHECK, 0, 0) == BST_CHECKED,

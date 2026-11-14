@@ -17,6 +17,7 @@
 #include "Features/Keyboard/Layout/InputLanguage.hpp"
 #include "Features/Keyboard/Settings/KeyboardPage.hpp"
 #include "Features/Keyboard/Layout/LayoutLayer.hpp"
+#include "Features/Keyboard/Snippets/Snippets.hpp"
 #include "definitions.h"
 
 namespace {
@@ -47,6 +48,8 @@ namespace {
     ResolveKey _resolveKey() {
         ResolveKey key{_config->Keyboard, InputLanguage::Installed()};
         key.Settings.Learned = {};
+        key.Settings.Snippets.clear();
+        key.Settings.ExpandOn = {};
         key.Settings.ShowLayout = false;
         key.Settings.FixSound.clear();
         key.Settings.FixSoundVolume = 0;
@@ -69,7 +72,9 @@ namespace {
 
     void _restore() {
         const bool convertBound = _convertHotkeyBound();
-        if (!convertBound && _config->Keyboard.AutoCorrect == AutoCorrectMode::Off) {
+        const auto snippets =
+            std::make_shared<const Snippets::Compiled>(_config->Keyboard.Snippets, _config->Keyboard.ExpandOn);
+        if (!convertBound && snippets->Empty() && _config->Keyboard.AutoCorrect == AutoCorrectMode::Off) {
             _resolvedFor.reset();
             _resolved.reset();
             return;
@@ -79,11 +84,11 @@ namespace {
             LOG_WARNING("Keyboard: the conversion pair is not two installed layouts");
             return;
         }
-        WordTracker::Use(runtime, convertBound || runtime->Auto);
+        WordTracker::Use(runtime, snippets, convertBound || runtime->Auto || !snippets->Empty());
     }
 
     void _suspend() {
-        WordTracker::Use(nullptr, false);
+        WordTracker::Use(nullptr, nullptr, false);
     }
 
     constexpr ActionDesc Actions[] = {

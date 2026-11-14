@@ -17,6 +17,11 @@ enum class AutoCorrectMode {
     MidWord,
 };
 
+enum class SnippetKey {
+    Space,
+    Tab,
+};
+
 struct CoreSettings {
     bool Updates = true;
     bool AutoUpdate = false;
@@ -59,6 +64,14 @@ struct LearnedWords {
     bool operator==(const LearnedWords&) const = default;
 };
 
+/// A word typed as `Trigger` becomes `Text` when the expand key follows it.
+struct Snippet {
+    std::string Trigger;
+    std::string Text;
+
+    bool operator==(const Snippet&) const = default;
+};
+
 struct KeyboardSettings {
     bool ShowLayout = false;
     std::string PairA;
@@ -74,6 +87,8 @@ struct KeyboardSettings {
     bool FrequencyAnalysis = true;
     bool LogDecisions = false;
     LearnedWords Learned;
+    std::vector<Snippet> Snippets;
+    SnippetKey ExpandOn = SnippetKey::Space;
     std::string FixSound;
     uint8_t FixSoundVolume = 50;
     bool FixNotification = false;

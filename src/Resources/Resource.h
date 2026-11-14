@@ -105,3 +105,8 @@
 #define IDC_REMAP_APP                                804
 #define IDC_REMAP_NOTE                               805
 
+#define IDD_SNIPPET_EDIT                             901
+#define IDC_SNIPPET_TRIGGER                          902
+#define IDC_SNIPPET_TEXT                             903
+
+
